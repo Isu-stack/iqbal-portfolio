@@ -1,188 +1,344 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUpRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowUpRight, Award, Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { projects, services, site, testimonials } from '../../data/site'
+import { useCms } from '../../cms/context'
+import type { Section, Stat } from '../../data/types'
 import { Lines, Magnetic, Parallax, Reveal } from '../components/motion'
-import { WorkCard } from '../components/WorkCard'
+import { Work } from '../components/WorkCard'
 import { cx } from '../lib/cx'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
+const sectionPad = {
+  compact: 'pt-16 sm:pt-20',
+  comfortable: 'pt-24 sm:pt-32',
+  airy: 'pt-32 sm:pt-44',
+} as const
+
 export function Home() {
+  const { content } = useCms()
   return (
     <>
-      {/* Hero */}
-      <section className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden">
-        <HeroField />
-        <div className="relative mx-auto w-full max-w-[1400px] px-5 pb-10 pt-28 sm:px-8 sm:pb-14">
-          <h1 className="font-display text-[clamp(64px,13.5vw,210px)]">
-            {site.name.split(' ').map((word, i) => (
-              <span key={word} className="block overflow-hidden pb-[0.06em] -mb-[0.06em]">
-                <motion.span className="block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 1.1, delay: 0.25 + i * 0.12, ease }}>
-                  {word}
-                </motion.span>
-              </span>
-            ))}
-          </h1>
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.7, ease }} className="mt-10 border-t border-fg/15 pt-6">
-            <p className="max-w-md text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">{site.intro}</p>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Marquee */}
-      <div className="overflow-hidden border-y border-line py-5" aria-hidden>
-        <ul className="font-display flex w-max animate-marquee items-center gap-10 whitespace-nowrap text-[28px] text-fg/70 sm:text-[36px]">
-          {[...site.marquee, ...site.marquee].map((item, i) => (
-            <li key={i} className="flex items-center gap-10">
-              {item}
-              <span className="round size-2 rounded-full bg-accent" />
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Work */}
-      <section id="work" className="mx-auto max-w-[1400px] scroll-mt-20 px-5 pt-24 sm:px-8 sm:pt-32">
-        <div className="flex items-end justify-between">
-          <Lines as="h2" className="font-display text-[44px] sm:text-[64px]" lines={['Selected work']} />
-          <Reveal className="hidden text-[14px] text-muted sm:block">{projects.length} projects, 2024 to now</Reveal>
-        </div>
-        <div className="mt-12 grid gap-x-6 gap-y-14 md:grid-cols-2 lg:gap-x-8 lg:gap-y-20">
-          {projects.map((p, i) => (
-            <WorkCard key={p.slug} project={p} index={i} />
-          ))}
-        </div>
-      </section>
-
-      {/* About teaser */}
-      <section className="mx-auto max-w-[1400px] px-5 pt-32 sm:px-8 sm:pt-44">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
-          <Reveal>
-            <Parallax src="/images/portrait.jpg" alt={site.name} className="aspect-[3/4] max-w-[460px] rounded-image" strength={6} />
-          </Reveal>
-          <div className="flex flex-col justify-center">
-            <Lines
-              as="h2"
-              className="font-display text-balance text-[40px] sm:text-[56px] lg:text-[64px]"
-              lines={['I make the thing', 'and the thing', 'around the thing']}
-            />
-            <Reveal delay={0.2} className="mt-8 max-w-xl text-pretty text-[17px] leading-relaxed text-muted">
-              <p>
-                Brands need products, products need websites, and websites need someone who cares about the last pixel and the first impression equally. I have spent ten years learning to do all three well, so clients do not have to explain their idea three times.
-              </p>
-              <p className="mt-4">I work independently, usually with one or two clients at a time, from a studio in {site.location}.</p>
-            </Reveal>
-            <Reveal delay={0.3} className="mt-8">
-              <Link to="/about" className="link-draw inline-flex items-center gap-1.5 text-[15px] font-medium">
-                More about me
-                <ArrowUpRight className="size-4" />
-              </Link>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* Services */}
-      <section className="mx-auto max-w-[1400px] px-5 pt-32 sm:px-8 sm:pt-44">
-        <div className="grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-20">
-          <div>
-            <Lines as="h2" className="font-display text-[40px] sm:text-[56px]" lines={['What I do']} />
-            <Reveal delay={0.1} className="mt-4 max-w-xs text-[15px] text-muted">
-              Four things, done properly. Most projects are two of them.
-            </Reveal>
-          </div>
-          <Services />
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="mx-auto max-w-[1400px] px-5 pt-32 sm:px-8 sm:pt-44">
-        <Testimonials />
-      </section>
+      <Hero />
+      <Marquee />
+      {content.sections
+        .filter((section) => section.visible)
+        .map((section) => (
+          <SectionBlock key={section.id} section={section} />
+        ))}
     </>
   )
 }
 
-// Slow colour fields behind the hero: the accent, a coral and a warm peach,
-// blurred and drifting, fading into the paper before the intro line. The
-// grain keeps it from reading as a flat gradient.
-function HeroField() {
+function Hero() {
+  const { content, theme } = useCms()
+  const hero = content.hero
+  const portrait = <Portrait className={cx(theme.hero === 'poster' ? 'absolute inset-0' : 'aspect-[3/4] w-full')} />
+
+  if (theme.hero === 'poster') {
+    return (
+      <section className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden">
+        <div className="absolute inset-0">
+          <Parallax src={hero.portrait} fallback={hero.portraitFallback} alt={content.site.name} className="size-full" strength={4} priority />
+          <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_2%,rgb(0_0_0/0.25)_45%,rgb(0_0_0/0.45))]" />
+        </div>
+        <div className="relative mx-auto w-full max-w-[1400px] px-5 pb-12 pt-32 sm:px-8 sm:pb-16">
+          <p className="text-[12px] uppercase tracking-[0.18em] text-bg/80">{hero.eyebrow}</p>
+          <NameBlock lines={hero.headline} className="font-display mt-4 text-bg text-[clamp(56px,12vw,180px)]" />
+          <p className="mt-6 max-w-xl text-pretty text-[17px] leading-relaxed text-bg/85 sm:text-[19px]">{hero.intro}</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (theme.hero === 'centered') {
+    return (
+      <section className="relative overflow-hidden">
+        <HeroField />
+        <div className="relative mx-auto max-w-[1400px] px-5 pb-10 pt-32 sm:px-8 sm:pt-44">
+          <p className="text-center text-[12px] uppercase tracking-[0.18em] text-muted">{hero.eyebrow}</p>
+          <NameBlock lines={hero.headline} className="font-display mx-auto mt-5 max-w-6xl text-center text-[clamp(56px,11vw,170px)]" />
+          <p className="mx-auto mt-8 max-w-xl text-center text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">{hero.intro}</p>
+          <div className="mt-12 overflow-hidden rounded-image">{<Portrait className="aspect-[16/9] w-full" priority />}</div>
+          <p className="mt-4 text-center text-[13px] text-faint">{hero.note}</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (theme.hero === 'editorial') {
+    return (
+      <section className="relative overflow-hidden">
+        <HeroField />
+        <div className="relative mx-auto grid max-w-[1400px] gap-10 px-5 pb-14 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-8">
+            <div className="flex items-baseline justify-between border-b border-line pb-3 text-[12px] uppercase tracking-[0.16em] text-muted">
+              <span>{hero.eyebrow}</span>
+              <span>{content.site.location}</span>
+            </div>
+            <NameBlock lines={hero.headline} className="font-display mt-8 text-[clamp(56px,11vw,168px)]" />
+            <p className="mt-10 max-w-xl text-pretty text-[18px] leading-relaxed text-muted sm:text-[20px]">{hero.intro}</p>
+            <p className="mt-4 max-w-xl text-[13.5px] text-faint">{hero.note}</p>
+          </div>
+          <div className="lg:col-span-4 lg:pl-6">
+            {portrait}
+            <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[12px] text-muted">
+              <span>{content.site.role}</span>
+              <span className="tabular-nums">{new Date().getFullYear()}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  // split: the default. Name on the left, portrait on the right.
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,#000_60%,transparent_96%)]">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6, ease }} className="absolute inset-0">
-        <div className="round absolute -top-[25%] right-[-12%] h-[95%] w-[70%] animate-drift-a rounded-full bg-[radial-gradient(closest-side,rgb(47_59_255/0.72),transparent)] blur-3xl" />
-        <div className="round absolute -top-[10%] left-[-12%] h-[80%] w-[62%] animate-drift-b rounded-full bg-[radial-gradient(closest-side,rgb(255_106_61/0.62),transparent)] blur-3xl" />
-        <div className="round absolute top-[22%] left-[32%] h-[70%] w-[56%] animate-drift-c rounded-full bg-[radial-gradient(closest-side,rgb(255_196_120/0.7),transparent)] blur-3xl" />
-        <div className="round absolute top-[45%] right-[12%] h-[50%] w-[40%] animate-drift-b rounded-full bg-[radial-gradient(closest-side,rgb(196_170_255/0.55),transparent)] blur-3xl" />
-      </motion.div>
-      <div className="grain absolute inset-0" />
+    <section className="relative overflow-hidden">
+      <HeroField />
+      <div className="relative mx-auto grid max-w-[1400px] items-end gap-10 px-5 pb-12 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
+        <div>
+          <p className="text-[12px] uppercase tracking-[0.18em] text-muted">{hero.eyebrow}</p>
+          <NameBlock lines={hero.headline} className="font-display mt-5 text-[clamp(60px,12vw,190px)]" />
+          <div className="mt-10 max-w-lg border-t border-line pt-5">
+            <p className="text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">{hero.intro}</p>
+            <p className="mt-4 text-[13px] text-faint">{hero.note}</p>
+          </div>
+        </div>
+        <div className="relative">
+          {portrait}
+          <span className="absolute -left-3 top-4 rounded-full bg-bg/90 px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-muted backdrop-blur">
+            {content.site.location}
+          </span>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Portrait({ className, priority }: { className?: string; priority?: boolean }) {
+  const { content } = useCms()
+  return <Parallax src={content.hero.portrait} fallback={content.hero.portraitFallback} alt={content.site.name} className={cx('rounded-image', className)} strength={5} priority={priority} />
+}
+
+function NameBlock({ lines, className }: { lines: string[]; className?: string }) {
+  return (
+    <h1 className={className}>
+      {lines.map((word, i) => (
+        <span key={i} className="block overflow-hidden pb-[0.06em] -mb-[0.06em]">
+          <motion.span className="block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 1.1, delay: 0.2 + i * 0.12, ease }}>
+            {word}
+          </motion.span>
+        </span>
+      ))}
+    </h1>
+  )
+}
+
+function Marquee() {
+  const { content } = useCms()
+  const items = [...content.site.marquee, ...content.site.marquee]
+  return (
+    <div className="overflow-hidden border-y border-line py-5" aria-hidden>
+      <ul className="font-display flex w-max animate-marquee items-center gap-10 whitespace-nowrap text-[26px] text-fg/70 sm:text-[34px]">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-center gap-10">
+            {item}
+            <span className="round size-2 rounded-full bg-accent" />
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-function Services() {
-  const [open, setOpen] = useState(0)
+function SectionBlock({ section }: { section: Section }) {
+  const { theme } = useCms()
+  const kind = section.id
   return (
-    <ul className="border-t border-line">
-      {services.map((s, i) => {
-        const isOpen = open === i
-        return (
-          <li key={s.title} className="border-b border-line">
-            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : i)} className="group flex w-full items-center gap-6 py-7 text-left">
-              <span className="w-10 shrink-0 text-[14px] tabular-nums text-faint">0{i + 1}</span>
-              <span className={cx('font-display flex-1 text-[32px] transition-colors sm:text-[44px]', isOpen ? 'text-fg' : 'text-fg/60 group-hover:text-fg')}>{s.title}</span>
-              <span className={cx('grid size-10 shrink-0 place-items-center rounded-[12px] border border-line-strong transition-colors duration-300', isOpen && 'border-fg bg-fg text-bg')}>
-                <Plus className={cx('size-4 transition-transform duration-500', isOpen && 'rotate-45')} />
-              </span>
-            </button>
-            <AnimatePresence initial={false}>
-              {isOpen && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.45, ease }} className="overflow-hidden">
-                  <p className="max-w-xl pb-8 pl-16 text-pretty text-[16px] leading-relaxed text-muted">{s.body}</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </li>
-        )
-      })}
-    </ul>
+    <section id={section.id} className={cx('mx-auto max-w-[1400px] scroll-mt-20 px-5 sm:px-8', sectionPad[theme.density])}>
+      {kind === 'work' && <WorkSection section={section} />}
+      {kind === 'about' && <AboutSection />}
+      {kind === 'services' && <ServicesSection section={section} />}
+      {kind === 'credentials' && <CredentialsSection section={section} />}
+      {kind === 'experience' && <ExperienceSection section={section} />}
+    </section>
   )
 }
 
-function Testimonials() {
-  const [index, setIndex] = useState(0)
-  const t = testimonials[index]
+function SectionHead({ section, aside }: { section: Section; aside?: ReactNode }) {
   return (
-    <div className="rounded-[32px] bg-fg px-6 py-14 text-bg sm:px-14 sm:py-20">
-      <div className="mx-auto max-w-3xl">
-        <AnimatePresence mode="wait">
-          <motion.blockquote key={index} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.4, ease }}>
-            <p className="font-display text-balance text-[30px] leading-[1.1] sm:text-[44px]">“{t.quote}”</p>
-            <footer className="mt-8 text-[15px] text-bg/60">
-              <span className="text-bg">{t.name}</span>, {t.role}
-            </footer>
-          </motion.blockquote>
-        </AnimatePresence>
-        <div className="mt-10 flex items-center gap-2">
-          {testimonials.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Testimonial ${i + 1}`}
-              onClick={() => setIndex(i)}
-              className={cx('h-1.5 rounded-[3px] transition-all duration-500', i === index ? 'w-10 bg-bg' : 'w-4 bg-bg/30 hover:bg-bg/50')}
-            />
-          ))}
-          <Magnetic className="ml-auto">
-            <button type="button" onClick={() => setIndex((index + 1) % testimonials.length)} className="grid size-12 place-items-center rounded-[14px] border border-bg/20 transition-colors hover:bg-bg hover:text-fg" aria-label="Next">
-              <ArrowUpRight className="size-4 rotate-45" />
-            </button>
-          </Magnetic>
-        </div>
+    <div className="flex flex-wrap items-end justify-between gap-6">
+      <div>
+        <Lines as="h2" className="font-display text-[clamp(36px,6vw,64px)]" lines={[section.heading]} />
+        <Reveal delay={0.1} className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
+          {section.kicker}
+        </Reveal>
       </div>
+      {aside}
+    </div>
+  )
+}
+
+function WorkSection({ section }: { section: Section }) {
+  const { content, theme } = useCms()
+  return (
+    <>
+      <SectionHead section={section} aside={<Reveal className="hidden text-[14px] text-muted sm:block">{content.projects.length} entries, 2018 to now</Reveal>} />
+      <Work projects={content.projects} layout={theme.work} />
+    </>
+  )
+}
+
+function AboutSection() {
+  const { content } = useCms()
+  return (
+    <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+      <Reveal>
+        <Parallax src={content.hero.portrait} fallback={content.hero.portraitFallback} alt={content.site.name} className="aspect-[3/4] max-w-[460px] rounded-image" strength={6} />
+        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
+          {content.site.socials.map((social) => (
+            <li key={social.label}>
+              <a href={social.href} className="link-draw inline-flex items-center gap-1 text-muted hover:text-fg">
+                {social.label} <ArrowUpRight className="size-3.5" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
+      <div>
+        <Lines as="h2" className="font-display text-balance text-[clamp(34px,5vw,58px)]" lines={content.about.headline} />
+        <Reveal delay={0.15} className="mt-7 flex flex-col gap-4 text-pretty text-[16.5px] leading-relaxed text-muted">
+          {content.about.paragraphs.slice(0, 2).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Reveal>
+        <Reveal delay={0.22} className="mt-10 grid grid-cols-2 gap-6 border-t border-line pt-6 sm:grid-cols-4">
+          {content.about.facts.map((fact: Stat) => (
+            <div key={fact.label}>
+              <p className="font-display text-[34px] leading-none sm:text-[42px]">{fact.value}</p>
+              <p className="mt-2 text-[12.5px] leading-snug text-muted">{fact.label}</p>
+            </div>
+          ))}
+        </Reveal>
+        <Reveal delay={0.3} className="mt-9">
+          <Link to="/about" className="link-draw inline-flex items-center gap-1.5 text-[15px] font-medium">
+            More about me <ArrowUpRight className="size-4" />
+          </Link>
+        </Reveal>
+      </div>
+    </div>
+  )
+}
+
+function ServicesSection({ section }: { section: Section }) {
+  const { content } = useCms()
+  const [open, setOpen] = useState(0)
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-20">
+      <SectionHead section={section} />
+      <ul className="border-t border-line">
+        {content.services.map((service, index) => {
+          const isOpen = open === index
+          return (
+            <li key={service.title} className="border-b border-line">
+              <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : index)} className="group flex w-full items-center gap-5 py-6 text-left">
+                <span className="w-8 shrink-0 text-[13px] tabular-nums text-faint">0{index + 1}</span>
+                <span className={cx('font-display flex-1 text-[clamp(24px,4vw,42px)] transition-colors', isOpen ? 'text-fg' : 'text-fg/60 group-hover:text-fg')}>{service.title}</span>
+                <span className={cx('grid size-9 shrink-0 place-items-center rounded-[10px] border border-line-strong transition-colors duration-300', isOpen && 'border-fg bg-fg text-bg')}>
+                  <Plus className={cx('size-4 transition-transform duration-500', isOpen && 'rotate-45')} />
+                </span>
+              </button>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.45, ease }} className="overflow-hidden">
+                    <p className="max-w-xl pb-7 pl-13 text-pretty text-[16px] leading-relaxed text-muted">{service.body}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+function CredentialsSection({ section }: { section: Section }) {
+  const { content } = useCms()
+  return (
+    <div className="rounded-[var(--radius-card)] bg-fg px-6 py-12 text-bg sm:px-12 sm:py-16">
+      <SectionHead section={section} />
+      <ul className="mt-10 grid gap-x-10 border-t border-bg/15 sm:grid-cols-2">
+        {content.certifications.map((cert) => (
+          <li key={`${cert.name}-${cert.period}`} className="grid gap-1 border-b border-bg/15 py-4 sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-4">
+            <span>
+              <span className="block text-[15px] font-medium">{cert.name}</span>
+              <span className="block text-[13px] text-bg/55">{cert.issuer}{cert.credential ? ` · ${cert.credential}` : ''}</span>
+            </span>
+            <span className="text-[12.5px] tabular-nums text-bg/40">{cert.period}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-8 grid gap-6 sm:grid-cols-3">
+        {content.honors.map((honor) => (
+          <div key={honor.title} className="flex gap-3">
+            <Award className="mt-0.5 size-4 shrink-0 text-bg/50" />
+            <div>
+              <p className="text-[14px] font-medium">{honor.title}</p>
+              <p className="text-[12.5px] text-bg/55">{honor.year} · {honor.detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Magnetic className="mt-9">
+        <a href={content.site.socials[0]?.href ?? '#'} className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] border border-bg/20 px-5 text-[13.5px] font-medium transition-colors hover:bg-bg hover:text-fg">
+          View LinkedIn <ArrowUpRight className="size-4" />
+        </a>
+      </Magnetic>
+    </div>
+  )
+}
+
+function ExperienceSection({ section }: { section: Section }) {
+  const { content } = useCms()
+  return (
+    <>
+      <SectionHead section={section} />
+      <ol className="mt-10 border-t border-line">
+        {content.experience.map((item) => (
+          <li key={`${item.org}-${item.period}`} className="grid gap-2 border-b border-line py-6 sm:grid-cols-[180px_1fr] sm:gap-8">
+            <span className="text-[13px] tabular-nums text-faint">{item.period}</span>
+            <div>
+              <p className="text-[17px] font-medium">{item.title}</p>
+              <p className="text-[13.5px] text-muted">{item.org} · {item.place}</p>
+              <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">{item.summary}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Reveal className="mt-6">
+        <Link to="/about" className="link-draw inline-flex items-center gap-1.5 text-[14px] font-medium">
+          Full history, skills and references <ArrowUpRight className="size-4" />
+        </Link>
+      </Reveal>
+    </>
+  )
+}
+
+// Slow colour fields behind the hero, built from the active theme's accent.
+function HeroField() {
+  const { theme } = useCms()
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,#000_72%,transparent_98%)]">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6, ease }} className="absolute inset-0">
+        <div className="round absolute -top-[30%] right-[-10%] h-[90%] w-[65%] animate-drift-a rounded-full blur-3xl" style={{ background: `radial-gradient(closest-side, ${theme.palette.accent}55, transparent)` }} />
+        <div className="round absolute -top-[20%] left-[-14%] h-[80%] w-[60%] animate-drift-b rounded-full blur-3xl" style={{ background: `radial-gradient(closest-side, ${theme.palette.surface2}, transparent)` }} />
+        <div className="round absolute top-[30%] left-[40%] h-[65%] w-[52%] animate-drift-c rounded-full blur-3xl" style={{ background: `radial-gradient(closest-side, ${theme.palette.lineStrong}88, transparent)` }} />
+      </motion.div>
+      {theme.grain && <div className="grain absolute inset-0" />}
     </div>
   )
 }

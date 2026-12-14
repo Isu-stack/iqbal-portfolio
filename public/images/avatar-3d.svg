@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="3D avatar of a person">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0%" stop-color="#f4e9dc" />
+      <stop offset="62%" stop-color="#e6d5c2" />
+      <stop offset="100%" stop-color="#cdb69f" />
+    </radialGradient>
+    <radialGradient id="skin" cx="42%" cy="34%" r="72%">
+      <stop offset="0%" stop-color="#eab391" />
+      <stop offset="52%" stop-color="#d59a72" />
+      <stop offset="100%" stop-color="#a96b47" />
+    </radialGradient>
+    <radialGradient id="hair" cx="38%" cy="24%" r="76%">
+      <stop offset="0%" stop-color="#4a3d36" />
+      <stop offset="55%" stop-color="#2a211c" />
+      <stop offset="100%" stop-color="#15100d" />
+    </radialGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#3b4a63" />
+      <stop offset="55%" stop-color="#28344a" />
+      <stop offset="100%" stop-color="#1a2434" />
+    </linearGradient>
+    <linearGradient id="collar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#48596f" />
+      <stop offset="100%" stop-color="#2b374b" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+    <filter id="soft2" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+  </defs>
+
+  <rect width="600" height="800" fill="url(#bg)" />
+  <ellipse cx="300" cy="300" rx="250" ry="250" fill="url(#glow)" />
+
+  <!-- cast shadow behind the bust -->
+  <ellipse cx="300" cy="700" rx="230" ry="60" fill="#8d7257" opacity="0.35" filter="url(#soft)" />
+
+  <!-- shoulders and shirt -->
+  <path d="M104 800c6-118 52-176 128-202l68-20 68 20c76 26 122 84 128 202z" fill="url(#shirt)" />
+  <path d="M104 800c6-118 52-176 128-202l20-6c-30 60-40 130-38 208z" fill="#0f1725" opacity="0.35" filter="url(#soft2)" />
+  <path d="M232 578l68 78 68-78 34 12-46 55 12 155H232l12-155-46-55z" fill="url(#collar)" />
+  <path d="M300 656l26 34-26 110-26-110z" fill="#f3ece2" opacity="0.9" />
+
+  <!-- neck -->
+  <path d="M246 452h108v96c0 30-24 48-54 48s-54-18-54-48z" fill="#b97a55" />
+  <path d="M246 452h108v44c-34 22-74 22-108 0z" fill="#8f5738" opacity="0.55" filter="url(#soft2)" />
+
+  <!-- ears -->
+  <ellipse cx="176" cy="330" rx="26" ry="40" fill="#c98a63" />
+  <ellipse cx="424" cy="330" rx="26" ry="40" fill="#b87a55" />
+  <ellipse cx="178" cy="330" rx="12" ry="22" fill="#9d5f3e" opacity="0.5" />
+
+  <!-- head -->
+  <path d="M300 138c82 0 128 56 128 138 0 34-4 66-12 96-14 52-56 96-116 96s-102-44-116-96c-8-30-12-62-12-96 0-82 46-138 128-138z" fill="url(#skin)" />
+
+  <!-- cheek and jaw shading, rim light -->
+  <path d="M396 250c8 40 8 84-2 122-14 52-48 90-94 94 60 4 104-40 118-92 8-30 12-62 12-96 0-10-1-19-2-28z" fill="#8f5738" opacity="0.32" filter="url(#soft2)" />
+  <path d="M204 250c-8 40-8 84 2 122 14 52 48 90 94 94-60 4-104-40-118-92-8-30-12-62-12-96 0-10 1-19 2-28z" fill="#f6c6a4" opacity="0.28" filter="url(#soft2)" />
+
+  <!-- hair -->
+  <path d="M300 120c76 0 122 40 130 108 4 30 0 52-6 60-4-52-18-84-44-96-30-14-56 16-104 12-34-3-52 22-58 62-6-10-10-32-6-60 8-66 52-86 88-86z" fill="url(#hair)" />
+  <path d="M212 226c10-26 30-40 58-46-30 12-46 30-50 60z" fill="#5b4a40" opacity="0.7" filter="url(#soft2)" />
+
+  <!-- eyebrows -->
+  <path d="M240 288c14-9 32-11 46-5l-4 12c-14-4-28-2-40 5z" fill="#241a15" />
+  <path d="M360 288c-14-9-32-11-46-5l4 12c14-4 28-2 40 5z" fill="#241a15" />
+
+  <!-- eyes -->
+  <ellipse cx="262" cy="322" rx="20" ry="13" fill="#fdf6ee" />
+  <ellipse cx="338" cy="322" rx="20" ry="13" fill="#fdf6ee" />
+  <circle cx="264" cy="322" r="9" fill="#3a2a20" />
+  <circle cx="336" cy="322" r="9" fill="#3a2a20" />
+  <circle cx="261" cy="319" r="3" fill="#ffffff" />
+  <circle cx="333" cy="319" r="3" fill="#ffffff" />
+  <path d="M242 318c12-16 32-16 44 0" fill="none" stroke="#3a2a20" stroke-width="5" stroke-linecap="round" />
+  <path d="M358 318c-12-16-32-16-44 0" fill="none" stroke="#3a2a20" stroke-width="5" stroke-linecap="round" />
+
+  <!-- nose -->
+  <path d="M300 330c-6 26-12 40-18 48 8 8 22 8 32 2" fill="none" stroke="#a86d4a" stroke-width="6" stroke-linecap="round" opacity="0.8" />
+  <ellipse cx="292" cy="384" rx="6" ry="4" fill="#8f5738" opacity="0.6" />
+  <ellipse cx="312" cy="384" rx="6" ry="4" fill="#8f5738" opacity="0.6" />
+
+  <!-- mouth -->
+  <path d="M268 424c14 16 50 16 64 0-14 26-50 26-64 0z" fill="#8d4b3d" />
+  <path d="M272 424c12 6 44 6 56 0-12 8-44 8-56 0z" fill="#f7e9e2" opacity="0.85" />
+
+  <!-- chin and forehead light -->
+  <ellipse cx="300" cy="452" rx="26" ry="12" fill="#f6c6a4" opacity="0.35" filter="url(#soft2)" />
+  <ellipse cx="292" cy="206" rx="52" ry="26" fill="#ffe0c6" opacity="0.3" filter="url(#soft)" />
+</svg>

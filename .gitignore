@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-single
+portfolio.html
 .wrangler
 .dev.vars
 .dev.vars.*

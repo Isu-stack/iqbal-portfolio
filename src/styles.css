@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -138,6 +141,17 @@
 @utility image-frame {
   background: var(--color-surface-2);
   overflow: hidden;
+}
+
+/* Density changes the space between sections, set from the CMS. */
+[data-density='compact'] {
+  --section-gap: 0.72;
+}
+[data-density='comfortable'] {
+  --section-gap: 1;
+}
+[data-density='airy'] {
+  --section-gap: 1.3;
 }
 
 /* Film grain over the hero's colour field. */

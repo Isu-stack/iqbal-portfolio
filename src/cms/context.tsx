@@ -1,0 +1,172 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+import { defaultContent } from '../data/content'
+import { applyTheme, defaultTheme, themes } from '../data/themes'
+import type { Content, SiteState, Theme } from '../data/types'
+
+const LOCAL_KEY = 'iqbal-portfolio-cms-v1'
+
+// Older drafts and exports stored the company under `client`. Read both, so a
+// saved draft keeps working after the rename.
+type LegacyProject = { client?: string }
+function normalizeContent(content: Content): Content {
+  const projects = (content.projects ?? []).map((project) => {
+    if (project.company) return project
+    return { ...project, company: (project as unknown as LegacyProject).client ?? '' }
+  })
+  return { ...content, projects }
+}
+
+function readLocal(): SiteState | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SiteState>
+    if (!parsed.content || !parsed.theme) return null
+    return { content: normalizeContent({ ...defaultContent, ...parsed.content }), theme: { ...defaultTheme, ...parsed.theme } }
+  } catch {
+    return null
+  }
+}
+
+function writeLocal(state: SiteState) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(state))
+  } catch {
+    // A full storage quota must not break the editor.
+  }
+}
+
+export function isSiteState(value: unknown): value is SiteState {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as Partial<SiteState>
+  return Boolean(candidate.content && typeof candidate.content === 'object' && candidate.content.site && candidate.content.projects)
+}
+
+interface CmsValue {
+  content: Content
+  theme: Theme
+  ready: boolean
+  revision: number
+  setContent: (updater: (draft: Content) => void) => void
+  setTheme: (updater: Partial<Theme> | ((draft: Theme) => Theme)) => void
+  replaceState: (state: SiteState) => void
+  reset: () => void
+  saveRemote: (token: string) => Promise<{ ok: boolean; error?: string }>
+  exportState: () => void
+  clearLocal: () => void
+}
+
+const CmsContext = createContext<CmsValue | null>(null)
+
+// The site reads from one store: published content from the worker, then the
+// local draft on top, then the defaults. Every edit is a function that mutates
+// a structured clone, so React sees a new object and history stays simple.
+export function CmsProvider({ children }: { children: ReactNode }) {
+  const initial = useRef<SiteState | null>(null)
+  const [state, setState] = useState<SiteState>({ content: defaultContent, theme: defaultTheme })
+  const [ready, setReady] = useState(false)
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    const local = readLocal()
+    initial.current = local
+    if (local) {
+      setState(local)
+      setReady(true)
+    }
+    fetch('/api/content', { headers: { accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (!alive || !isSiteState(data)) return
+        // A local draft is newer than the published copy, so it wins.
+        if (!initial.current) setState({ content: normalizeContent({ ...defaultContent, ...data.content }), theme: { ...defaultTheme, ...data.theme } })
+      })
+      .catch(() => null)
+      .finally(() => alive && setReady(true))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    applyTheme(state.theme)
+    writeLocal(state)
+    setRevision((r) => r + 1)
+  }, [state, ready])
+
+  const setContent = useCallback((updater: (draft: Content) => void) => {
+    setState((current) => {
+      const content = structuredClone(current.content)
+      updater(content)
+      return { ...current, content }
+    })
+  }, [])
+
+  const setTheme = useCallback((updater: Partial<Theme> | ((draft: Theme) => Theme)) => {
+    setState((current) => ({
+      ...current,
+      theme: typeof updater === 'function' ? updater(structuredClone(current.theme)) : { ...current.theme, ...updater },
+    }))
+  }, [])
+
+  const replaceState = useCallback((next: SiteState) => {
+    setState({
+      content: normalizeContent({ ...defaultContent, ...next.content }),
+      theme: { ...defaultTheme, ...next.theme },
+    })
+  }, [])
+
+  const reset = useCallback(() => setState({ content: structuredClone(defaultContent), theme: structuredClone(themes[0]) }), [])
+
+  const clearLocal = useCallback(() => {
+    try {
+      localStorage.removeItem(LOCAL_KEY)
+    } catch {
+      // Ignore: the next save writes it again.
+    }
+  }, [])
+
+  const saveRemote = useCallback(
+    async (token: string) => {
+      try {
+        const response = await fetch('/api/content', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json', 'x-cms-token': token },
+          body: JSON.stringify(state),
+        })
+        const body = (await response.json().catch(() => ({}))) as { error?: string }
+        if (!response.ok) return { ok: false, error: body.error ?? `Save failed (${response.status}).` }
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Could not reach the server. Check the connection.' }
+      }
+    },
+    [state],
+  )
+
+  const exportState = useCallback(() => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `content-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }, [state])
+
+  const value = useMemo<CmsValue>(
+    () => ({ content: state.content, theme: state.theme, ready, revision, setContent, setTheme, replaceState, reset, saveRemote, exportState, clearLocal }),
+    [state, ready, revision, setContent, setTheme, replaceState, reset, saveRemote, exportState, clearLocal],
+  )
+
+  return <CmsContext.Provider value={value}>{children}</CmsContext.Provider>
+}
+
+export function useCms() {
+  const value = useContext(CmsContext)
+  if (!value) throw new Error('useCms must be used inside CmsProvider')
+  return value
+}

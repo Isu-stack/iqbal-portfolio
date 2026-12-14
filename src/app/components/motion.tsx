@@ -1,5 +1,5 @@
 import { motion, useInView, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { cx } from '../lib/cx'
 
@@ -40,14 +40,41 @@ export function Reveal({ children, delay = 0, className, y = 24 }: { children: R
   )
 }
 
-/** An image that drifts slightly slower than the page while it scrolls past. */
-export function Parallax({ src, alt, className, strength = 8 }: { src: string; alt: string; className?: string; strength?: number }) {
+/**
+ * An image that drifts slightly slower than the page while it scrolls past.
+ * If the source is empty or fails, the caller's own subject fallback is used.
+ */
+export function Parallax({
+  src,
+  alt,
+  className,
+  strength = 8,
+  fallback,
+  priority,
+}: {
+  src: string
+  alt: string
+  className?: string
+  strength?: number
+  fallback: string
+  priority?: boolean
+}) {
   const ref = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
   const y = useTransform(scrollYProgress, [0, 1], [`-${strength}%`, `${strength}%`])
+  // Only the failed source is remembered, so a new cover gets a fresh try.
+  const source = !src || failed === src ? fallback : src
   return (
     <div ref={ref} className={cx('image-frame relative', className)}>
-      <motion.img src={src} alt={alt} style={{ y }} className="absolute inset-0 size-full scale-[1.12] object-cover" loading="lazy" />
+      <motion.img
+        src={source}
+        alt={alt}
+        style={{ y }}
+        onError={() => setFailed(src)}
+        className="absolute inset-0 size-full scale-[1.12] object-cover"
+        loading={priority ? 'eager' : 'lazy'}
+      />
     </div>
   )
 }

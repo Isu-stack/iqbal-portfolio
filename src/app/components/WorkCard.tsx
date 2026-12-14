@@ -1,61 +1,103 @@
-import { motion, useMotionValue, useSpring } from 'motion/react'
-import { useRef, useState } from 'react'
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 
-import type { Project } from '../../data/site'
 import { cx } from '../lib/cx'
+import { projectPhoto } from '../../data/content'
+import type { Project } from '../../data/types'
 import { Parallax } from './motion'
 
-export function WorkCard({ project, index = 0 }: { project: Project; index?: number }) {
-  const ref = useRef<HTMLAnchorElement>(null)
-  const [hover, setHover] = useState(false)
-  const x = useSpring(useMotionValue(0), { stiffness: 300, damping: 30 })
-  const y = useSpring(useMotionValue(0), { stiffness: 300, damping: 30 })
+type Layout = 'grid' | 'list' | 'magazine'
 
+export function Work({ projects, layout }: { projects: Project[]; layout: Layout }) {
+  if (layout === 'list') return <WorkList projects={projects} />
+  if (layout === 'magazine') return <WorkMagazine projects={projects} />
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-      transition={{ duration: 0.9, delay: (index % 2) * 0.1, ease: [0.22, 1, 0.36, 1] }}
-      className={cx(project.size === 'large' ? 'md:col-span-2' : 'md:col-span-1')}
-    >
-      <Link
-        ref={ref}
-        to={`/work/${project.slug}`}
-        className="group relative block"
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        onMouseMove={(e) => {
-          const rect = ref.current?.getBoundingClientRect()
-          if (!rect) return
-          x.set(e.clientX - rect.left)
-          y.set(e.clientY - rect.top)
-        }}
-      >
-        <div className={cx('relative overflow-hidden rounded-image', project.size === 'large' ? 'aspect-[16/10]' : 'aspect-[4/5] md:aspect-[4/4.6]')} style={{ background: project.tint }}>
-          <div className="absolute inset-0 transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]">
-            <Parallax src={project.cover} alt={project.title} className="size-full" strength={6} />
-          </div>
-          <motion.span
-            aria-hidden
-            style={{ x, y }}
+    <div className="mt-12 grid gap-x-6 gap-y-14 md:grid-cols-2 lg:gap-x-8 lg:gap-y-20">
+      {projects.map((project, index) => (
+        <WorkCard key={project.slug} project={project} index={index} />
+      ))}
+    </div>
+  )
+}
+
+export function WorkCard({ project, index = 0 }: { project: Project; index?: number }) {
+  return (
+    <Link to={`/work/${project.slug}`} className={cx('group block', project.size === 'large' ? 'md:col-span-2' : 'md:col-span-1')} style={{ animationDelay: `${index * 60}ms` }}>
+      <div className={cx('relative overflow-hidden rounded-image', project.size === 'large' ? 'aspect-[16/10]' : 'aspect-[4/5] md:aspect-[4/4.6]')} style={{ background: project.tint }}>
+        <div className="absolute inset-0 transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]">
+          <Parallax src={projectPhoto(project)} alt={project.title} fallback={project.fallback} className="size-full" strength={6} />
+        </div>
+        <span className="pointer-events-none absolute bottom-4 right-4 grid size-11 translate-y-2 place-items-center rounded-full bg-bg/90 text-fg opacity-0 backdrop-blur transition duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+          <ArrowUpRight className="size-4" />
+        </span>
+      </div>
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="font-display min-w-0 text-[26px] sm:text-[32px]">{project.title}</h3>
+        <p className="shrink-0 whitespace-nowrap text-[13.5px] text-muted">
+          {project.category}
+          <span className="ml-3 tabular-nums text-faint">{project.year}</span>
+        </p>
+      </div>
+    </Link>
+  )
+}
+
+function WorkList({ projects }: { projects: Project[] }) {
+  return (
+    <ul className="mt-10 border-t border-line">
+      {projects.map((project, index) => (
+        <li key={project.slug} className="border-b border-line">
+          <Link to={`/work/${project.slug}`} className="group grid grid-cols-[2.2rem_1fr_auto] items-center gap-4 py-6 sm:grid-cols-[3rem_1fr_14rem_5rem] sm:gap-6">
+            <span className="text-[12px] tabular-nums text-faint">{String(index + 1).padStart(2, '0')}</span>
+            <span className="min-w-0">
+              <span className="font-display block truncate text-[26px] transition-transform duration-500 group-hover:translate-x-1 sm:text-[34px]">{project.title}</span>
+              <span className="mt-0.5 block truncate text-[13px] text-muted">{project.company}</span>
+            </span>
+            <span className="hidden text-[13px] text-muted sm:block">{project.category}</span>
+            <span className="flex items-center justify-end gap-3 text-[13px] tabular-nums text-faint">
+              {project.year.split(' ')[0]}
+              <span className="image-frame hidden size-14 overflow-hidden rounded-[10px] sm:block">
+                <img src={projectPhoto(project)} alt="" className="size-full object-cover" loading="lazy" onError={(e) => (e.currentTarget.src = project.fallback)} />
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function WorkMagazine({ projects }: { projects: Project[] }) {
+  return (
+    <div className="mt-12 grid gap-x-8 gap-y-16 sm:grid-cols-12">
+      {projects.map((project, index) => {
+        const wide = project.size === 'large' || index % 5 === 0
+        return (
+          <Link
+            key={project.slug}
+            to={`/work/${project.slug}`}
             className={cx(
-              'pointer-events-none absolute left-0 top-0 hidden -translate-x-1/2 -translate-y-1/2 items-center rounded-[14px] bg-fg px-4 py-2.5 text-[13px] font-medium text-bg transition-[opacity,scale] duration-300 md:flex',
-              hover ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
+              'group block',
+              wide ? 'sm:col-span-8' : index % 2 ? 'sm:col-span-4 sm:mt-16' : 'sm:col-span-4',
             )}
           >
-            View project
-          </motion.span>
-        </div>
-        <div className="mt-4 flex items-baseline justify-between gap-4">
-          <h3 className="font-display text-[28px] sm:text-[32px]">{project.title}</h3>
-          <p className="shrink-0 text-[13.5px] text-muted">
-            {project.category}
-            <span className="ml-3 tabular-nums text-faint">{project.year}</span>
-          </p>
-        </div>
-      </Link>
-    </motion.div>
+            <div className={cx('overflow-hidden rounded-image', wide ? 'aspect-[16/10]' : 'aspect-[3/4]')} style={{ background: project.tint }}>
+              <img
+                src={projectPhoto(project)}
+                alt={project.title}
+                loading="lazy"
+                onError={(e) => (e.currentTarget.src = project.fallback)}
+                className="size-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+              />
+            </div>
+            <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+              <h3 className="font-display text-[24px] sm:text-[30px]">{project.title}</h3>
+              <span className="whitespace-nowrap text-[12px] uppercase tracking-[0.1em] text-faint">{project.year}</span>
+            </div>
+            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-muted">{project.summary}</p>
+          </Link>
+        )
+      })}
+    </div>
   )
 }
