@@ -1,4 +1,5 @@
-import { Moon, Palette, Sun } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Menu, Moon, Palette, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 
@@ -24,6 +25,7 @@ export function Nav() {
   const location = useLocation()
   const [hidden, setHidden] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
     let last = window.scrollY
@@ -91,6 +93,7 @@ export function Nav() {
   const dark = isDarkTheme(theme.palette.bg)
 
   return (
+    <>
     <header className={cx('fixed inset-x-0 top-0 z-40 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]', hidden && '-translate-y-full')}>
       <div
         className={cx(
@@ -116,6 +119,15 @@ export function Nav() {
           <Link to="/#contact" className="link-draw hidden whitespace-nowrap text-[13.5px] text-muted transition-colors hover:text-fg sm:inline">
             Contact
           </Link>
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+            className="grid size-8 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:border-fg hover:text-fg sm:hidden"
+          >
+            <Menu className="size-3.5" />
+          </button>
           {paletteButton}
           <button
             type="button"
@@ -131,6 +143,48 @@ export function Nav() {
         </nav>
       </div>
     </header>
+    <AnimatePresence>
+      {mobileOpen && (
+        <motion.div
+          key="mobile-menu"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          className="fixed inset-0 z-50 bg-bg/95 backdrop-blur-md sm:hidden"
+        >
+          <div className="flex h-full flex-col px-6 pt-6">
+            <div className="flex items-center justify-between">
+              <span className="text-[14px] font-medium">{content.site.name}</span>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMobileOpen(false)}
+                className="grid size-9 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:border-fg hover:text-fg"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <nav className="mt-12 flex flex-1 flex-col gap-6">
+              {links.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  className="font-display text-[34px] transition-colors hover:text-accent"
+                >
+                  {item.label}
+                </Link>
+              ))}
+              <Link to="/about" onClick={() => setMobileOpen(false)} className="font-display text-[34px] transition-colors hover:text-accent">About</Link>
+              <Link to="/#contact" onClick={() => setMobileOpen(false)} className="font-display text-[34px] transition-colors hover:text-accent">Contact</Link>
+            </nav>
+            <p className="pb-8 text-[12px] text-faint">{content.site.location} · {time}</p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    </>
   )
 }
 
