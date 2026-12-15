@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 
 import { CmsProvider } from '../cms/context'
+import { BackToTop, ScrollProgress } from './components/ScrollProgress'
 import { Footer } from './components/Footer'
 import { Nav } from './components/Nav'
 import { Preloader } from './components/Preloader'
@@ -63,9 +64,11 @@ export function App({ router = 'browser' }: { router?: 'browser' | 'hash' }) {
     <CmsProvider>
       <Router>
         <Preloader />
+        <ScrollProgress />
         <ScrollManager />
         <Nav />
         <Pages />
+        <BackToTop />
       </Router>
     </CmsProvider>
   )
