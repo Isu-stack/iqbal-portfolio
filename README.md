@@ -97,25 +97,27 @@ The browser keeps the same tags in sync during client-side navigation.
 
 ### Enable Google Search Console
 
-1. Deploy the Worker and set `SITE_URL` to the final public address, for example
-   `https://your-domain.com`. Without it, canonical URLs and the sitemap use the
-   request host (fine for previews, not for production).
+1. Deploy the Worker. This repository sets `SITE_URL` to
+   `https://iqbalsaepuluyun.cv` in `wrangler.jsonc`; change it there if the
+   domain changes. Without it, canonical URLs and the sitemap use the request
+   host (fine for previews, not for production).
 2. Add the site in [Google Search Console](https://search.google.com/search-console).
    Choose **URL prefix** (or Domain) and verify ownership. For the HTML tag
    method, copy only the `content` value from Google's meta tag into the
    `GOOGLE_SITE_VERIFICATION` Worker variable. The Worker then adds
    `<meta name="google-site-verification" ...>` to every page.
 3. In Search Console open **Indexing → Sitemaps** and submit
-   `https://your-domain.com/sitemap.xml`.
+   `https://iqbalsaepuluyun.cv/sitemap.xml`.
 4. Use **URL Inspection** on `/`, `/about` and one `/work/...` page, then choose
    **Request indexing**.
-5. Check `https://your-domain.com/robots.txt` in a browser. It must list
+5. Check `https://iqbalsaepuluyun.cv/robots.txt` in a browser. It must list
    `Allow: /`, `Disallow: /admin`, `Disallow: /api/` and the sitemap URL.
 6. Optional checks: Rich Results Test for the JSON-LD, and PageSpeed Insights
    for Core Web Vitals.
 
 `SITE_URL` and `GOOGLE_SITE_VERIFICATION` are plain Worker variables, not
-secrets. You can also test the markup locally with
+secrets. `SITE_URL` is set in `wrangler.jsonc`, and the Google token can also be
+added there under `vars` or in the Cloudflare dashboard. You can also test the markup locally with
 `curl -s http://localhost:5173/ | head -80`.
 
 ## Images
@@ -140,7 +142,7 @@ Set these secrets on the Worker (Settings, Variables and Secrets):
 | Name | Purpose |
 | --- | --- |
 | `ADMIN_TOKEN` | Admin password for `/admin/login`, and the key that signs the session cookie. Without it, login and publish return 503. |
-| `SITE_URL` | Public origin used in canonical URLs, Open Graph and the sitemap, e.g. `https://your-domain.com`. Recommended in production. |
+| `SITE_URL` | Public origin used in canonical URLs, Open Graph and the sitemap. Set to `https://iqbalsaepuluyun.cv` in `wrangler.jsonc`. |
 | `GOOGLE_SITE_VERIFICATION` | Optional. The `content` value from Google Search Console's HTML-tag verification. |
 | `RESEND_API_KEY` | Sends the contact form by email. Without it, the form says it is not connected. |
 | `CONTACT_TO` | Your inbox. Defaults to `contact.iqbalsaepul@gmail.com`. |
@@ -150,7 +152,7 @@ Set these secrets on the Worker (Settings, Variables and Secrets):
 Then test the form:
 
 ```sh
-curl -X POST https://your-domain/api/contact \
+curl -X POST https://iqbalsaepuluyun.cv/api/contact \
   -H 'content-type: application/json' \
   -d '{"name":"Test","email":"you@example.com","message":"Hello from the contact form."}'
 ```
