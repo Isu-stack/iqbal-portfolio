@@ -3,6 +3,12 @@ import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 
+import { defaultContent } from '../data/content'
+import type { Content } from '../data/types'
+import { llmsFullTxt, llmsTxt, robotsTxt, sitemapXml } from '../seo/files'
+import { buildSeo, isPublicRoute, normalizeOrigin, normalizePath, renderHead, resolveRoute } from '../seo/meta'
+import { renderSnapshot } from '../seo/snapshot'
+
 // Secrets: RESEND_API_KEY (required for the form), CONTACT_TO and CONTACT_FROM.
 // CONTACT_FROM must be an address on a domain verified in Resend, e.g.
 // "Portfolio <contact@yourdomain.com>". ADMIN_TOKEN is the admin password and
@@ -17,6 +23,10 @@ type Env = {
   CONTACT_FROM?: string
   ADMIN_TOKEN?: string
   ALLOWED_ORIGIN?: string
+  /** Public site origin, e.g. https://yourdomain.com. Used in canonical URLs, sitemap and og:url. */
+  SITE_URL?: string
+  /** Google Search Console HTML-tag verification token (the content value only). */
+  GOOGLE_SITE_VERIFICATION?: string
 }
 
 type Ctx = Context<{ Bindings: Env }>
@@ -193,6 +203,11 @@ function securityHeaders(url: string) {
 app.use('*', async (c, next) => {
   await next()
   const headers = securityHeaders(c.req.url)
+  const pathname = new URL(c.req.url).pathname
+  // Admin screens and the API must never appear in search results.
+  if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname.startsWith('/api/')) {
+    headers['x-robots-tag'] = 'noindex, nofollow'
+  }
   try {
     for (const [name, value] of Object.entries(headers)) c.res.headers.set(name, value)
   } catch {
@@ -357,7 +372,126 @@ app.put(
 
 app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404))
 
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw))
+// ---------------------------------------------------------------- SEO files
+
+// The public origin for canonical tags and sitemaps. SITE_URL wins; without it
+// the request origin is used (fine for previews and local development).
+const publicOrigin = (c: Ctx) => normalizeOrigin(c.env?.SITE_URL) || new URL(c.req.url).origin
+
+async function loadContent(env: Env): Promise<Content> {
+  if (!env?.CONTENT) return defaultContent
+  try {
+    const response = await contentStore(env).fetch('https://content/')
+    if (!response.ok) return defaultContent
+    const data = (await response.json()) as { content?: Partial<Content> }
+    const saved = data?.content
+    if (!saved || typeof saved !== 'object') return defaultContent
+    return {
+      ...defaultContent,
+      ...saved,
+      site: { ...defaultContent.site, ...saved.site },
+      hero: { ...defaultContent.hero, ...saved.hero },
+      about: { ...defaultContent.about, ...saved.about },
+      contact: { ...defaultContent.contact, ...saved.contact },
+      sections: Array.isArray(saved.sections) ? saved.sections : defaultContent.sections,
+      projects: Array.isArray(saved.projects) ? saved.projects : defaultContent.projects,
+      companies: Array.isArray(saved.companies) ? saved.companies : defaultContent.companies,
+      experience: Array.isArray(saved.experience) ? saved.experience : defaultContent.experience,
+      education: Array.isArray(saved.education) ? saved.education : defaultContent.education,
+      certifications: Array.isArray(saved.certifications) ? saved.certifications : defaultContent.certifications,
+      honors: Array.isArray(saved.honors) ? saved.honors : defaultContent.honors,
+      skills: Array.isArray(saved.skills) ? saved.skills : defaultContent.skills,
+      languages: Array.isArray(saved.languages) ? saved.languages : defaultContent.languages,
+      volunteering: Array.isArray(saved.volunteering) ? saved.volunteering : defaultContent.volunteering,
+      recommendations: Array.isArray(saved.recommendations) ? saved.recommendations : defaultContent.recommendations,
+    }
+  } catch {
+    return defaultContent
+  }
+}
+
+const textFile = (body: string, cache = 'public, max-age=3600') =>
+  new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': cache } })
+
+app.get('/robots.txt', (c) => textFile(robotsTxt(publicOrigin(c)), 'public, max-age=3600'))
+
+app.get('/sitemap.xml', async (c) => {
+  const content = await loadContent(c.env ?? ({} as Env))
+  return new Response(sitemapXml(publicOrigin(c), content), {
+    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' },
+  })
+})
+
+app.get('/llms.txt', async (c) => {
+  const content = await loadContent(c.env ?? ({} as Env))
+  return textFile(llmsTxt(publicOrigin(c), content), 'public, max-age=300')
+})
+
+app.get('/llms-full.txt', async (c) => {
+  const content = await loadContent(c.env ?? ({} as Env))
+  return textFile(llmsFullTxt(publicOrigin(c), content), 'public, max-age=300')
+})
+
+// ---------------------------------------------------------------- documents
+
+function injectSeo(html: string, head: string, snapshot: string) {
+  let output = html
+  if (/<!--seo:start-->[\s\S]*?<!--seo:end-->/.test(output)) {
+    output = output.replace(/<!--seo:start-->[\s\S]*?<!--seo:end-->/, () => `<!--seo:start-->\n    ${head}\n    <!--seo:end-->`)
+  } else if (output.includes('</head>')) {
+    output = output.replace('</head>', () => `    ${head}\n  </head>`)
+  }
+  if (snapshot) {
+    if (output.includes('<div id="root"></div>')) output = output.replace('<div id="root"></div>', () => `<div id="root">${snapshot}</div>`)
+    else output = output.replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${snapshot}</div>`)
+  }
+  return output
+}
+
+async function serveDocument(c: Ctx, path: string) {
+  const env = c.env ?? ({} as Env)
+  const content = await loadContent(env)
+  const route = resolveRoute(path, content)
+  const seo = buildSeo({ origin: publicOrigin(c), path, content })
+  const asset = await env.ASSETS.fetch(c.req.raw)
+  let html = await asset.text()
+  const isPrivate = route.kind === 'admin' || route.kind === 'adminLogin'
+  // A missing page gets a real 404 status, not a 200 soft 404.
+  const status = route.kind === 'notFound' || asset.status === 404 ? 404 : 200
+  html = injectSeo(html, renderHead(seo, { verification: env.GOOGLE_SITE_VERIFICATION }), isPublicRoute(route) ? renderSnapshot(route, content) : '')
+  return new Response(html, {
+    status,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=0, must-revalidate',
+      ...(isPrivate || route.kind === 'notFound' ? { 'x-robots-tag': isPrivate ? 'noindex, nofollow' : 'noindex, follow' } : {}),
+    },
+  })
+}
+
+app.get('/index.html', (c) => c.redirect('/', 301))
+
+app.all('*', async (c) => {
+  const url = new URL(c.req.url)
+  const path = normalizePath(url.pathname)
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.env.ASSETS.fetch(c.req.raw)
+  // One URL per page: trailing slashes on public pages redirect to the clean path.
+  if (url.pathname !== '/' && /\/$/.test(url.pathname) && !url.pathname.startsWith('/admin')) return c.redirect(path, 301)
+  // Static files (scripts, styles, images, icons) go straight to the asset store.
+  // Vite's dev modules and virtual paths must pass through too, or the app
+  // cannot load in development.
+  if (
+    path.startsWith('/assets/') ||
+    path.startsWith('/@') ||
+    path.startsWith('/src/') ||
+    path.startsWith('/node_modules/') ||
+    path.startsWith('/__') ||
+    /\.[a-z0-9]+$/i.test(path)
+  ) {
+    return c.env.ASSETS.fetch(c.req.raw)
+  }
+  return serveDocument(c, path)
+})
 
 export default app
 

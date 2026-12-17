@@ -1,10 +1,11 @@
 import { motion } from 'motion/react'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 
 import { useCms } from '../../cms/context'
 import { companyName, projectCompany, projectPhoto } from '../../data/content'
 import { Lines, Parallax, Reveal } from '../components/motion'
+import { NotFound } from './NotFound'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -13,9 +14,9 @@ export function Work() {
   const { content } = useCms()
   const projects = content.projects
   const project = projects.find((item) => item.slug === slug)
-  if (!project) return <Navigate to="/" replace />
+  if (!project) return <NotFound />
   const index = projects.findIndex((item) => item.slug === project.slug)
-  const next = projects[(index + 1) % projects.length]
+  const next = projects.length > 1 ? projects[(index + 1) % projects.length] : undefined
   const company = projectCompany(project, content.companies)
 
   return (
@@ -38,7 +39,7 @@ export function Work() {
         className="mt-12 overflow-hidden rounded-[var(--radius-image)]"
         style={{ background: project.tint }}
       >
-        <Parallax src={projectPhoto(project)} fallback={project.fallback} alt={project.title} className="aspect-[16/10] sm:aspect-[16/9]" strength={5} priority />
+        <Parallax src={projectPhoto(project)} fallback={project.fallback} alt={project.title} className="aspect-[16/10] sm:aspect-[16/9]" strength={5} priority width={1600} height={900} />
       </motion.div>
 
       <div className="mt-16 grid gap-12 lg:grid-cols-[320px_1fr] lg:gap-24">
@@ -91,25 +92,36 @@ export function Work() {
       <div className="mt-16 grid gap-6 md:grid-cols-2">
         <Reveal>
           <div className="image-frame relative aspect-[4/3] rounded-image" style={{ background: project.tint }}>
-            <img src={projectPhoto(project)} alt="" onError={(e) => (e.currentTarget.src = project.fallback)} className="absolute inset-0 size-full object-cover" style={{ transform: 'scale(1.6)', transformOrigin: '30% 40%' }} />
+            <img src={projectPhoto(project)} alt="" width={1600} height={1200} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = project.fallback)} className="absolute inset-0 size-full object-cover" style={{ transform: 'scale(1.6)', transformOrigin: '30% 40%' }} />
           </div>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="image-frame relative aspect-[4/3] rounded-image" style={{ background: project.tint }}>
-            <img src={projectPhoto(project)} alt="" onError={(e) => (e.currentTarget.src = project.fallback)} className="absolute inset-0 size-full object-cover" style={{ transform: 'scale(2.2)', transformOrigin: '70% 65%' }} />
+            <img src={projectPhoto(project)} alt="" width={1600} height={1200} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = project.fallback)} className="absolute inset-0 size-full object-cover" style={{ transform: 'scale(2.2)', transformOrigin: '70% 65%' }} />
           </div>
         </Reveal>
       </div>
 
-      <Link to={`/work/${next.slug}`} className="group mt-28 block border-t border-line pt-10">
-        <p className="text-[14px] text-muted">Next project</p>
-        <div className="mt-3 flex items-end justify-between gap-6">
-          <h2 className="font-display text-[clamp(40px,8vw,112px)] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-3">{next.title}</h2>
-          <span className="image-frame hidden aspect-[4/3] w-[240px] shrink-0 rounded-[20px] sm:block" style={{ background: next.tint }}>
-            <img src={projectPhoto(next)} alt="" onError={(e) => (e.currentTarget.src = next.fallback)} className="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
-          </span>
-        </div>
-      </Link>
+      {next && (
+        <Link to={`/work/${next.slug}`} className="group mt-28 block border-t border-line pt-10">
+          <p className="text-[14px] text-muted">Next project</p>
+          <div className="mt-3 flex items-end justify-between gap-6">
+            <h2 className="font-display text-[clamp(40px,8vw,112px)] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-3 motion-reduce:transform-none">{next.title}</h2>
+            <span className="image-frame hidden aspect-[4/3] w-[240px] shrink-0 rounded-[20px] sm:block" style={{ background: next.tint }}>
+              <img
+                src={projectPhoto(next)}
+                alt=""
+                width={1600}
+                height={1200}
+                loading="lazy"
+                decoding="async"
+                onError={(e) => (e.currentTarget.src = next.fallback)}
+                className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+            </span>
+          </div>
+        </Link>
+      )}
     </article>
   )
 }

@@ -3,3 +3,4 @@
 # in the Cloudflare dashboard instead.
 ADMIN_TOKEN=replace-with-a-long-random-password
 # Optional: RESEND_API_KEY, CONTACT_TO, CONTACT_FROM, ALLOWED_ORIGIN
+# Optional SEO: SITE_URL=https://your-domain.com, GOOGLE_SITE_VERIFICATION=google-token

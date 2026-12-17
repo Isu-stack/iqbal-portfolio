@@ -11,3 +11,5 @@ portfolio.html
 !.dev.vars.example
 .DS_Store
 *.log
+.logs/
+shots/audit*.png

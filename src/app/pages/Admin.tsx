@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, Download, LogOut, RotateCcw, Save, Upload } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { isSiteState, useCms } from '../../cms/context'
 import { Button, Card, ColorField, Field, ImageField, ListField, Row, inputClass } from '../../cms/ui'
@@ -24,13 +24,24 @@ const tabs = [
 
 type Tab = (typeof tabs)[number][0]
 
+const confirmDelete = (message: string, action: () => void) => {
+  if (window.confirm(message)) action()
+}
+
 const coreSectionIds: CoreSectionId[] = ['work', 'about', 'services', 'credentials', 'experience']
 const isCustomSection = (section: Section) => !coreSectionIds.includes((section.kind ?? section.id) as CoreSectionId)
 
 export function Admin() {
   const cms = useCms()
   const { content, theme, setContent, setTheme } = cms
-  const [tab, setTab] = useState<Tab>('site')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = (tabs.some(([key]) => key === searchParams.get('tab')) ? searchParams.get('tab') : 'site') as Tab
+  const setTab = (key: Tab) => {
+    const next = new URLSearchParams(searchParams)
+    if (key === 'site') next.delete('tab')
+    else next.set('tab', key)
+    setSearchParams(next, { replace: true })
+  }
   const navigate = useNavigate()
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
 
@@ -94,6 +105,7 @@ export function Admin() {
             <button
               key={key}
               type="button"
+              aria-current={tab === key ? 'page' : undefined}
               onClick={() => setTab(key)}
               className={cx(
                 'rounded-[10px] px-3 py-2 text-left text-[13.5px] transition-colors',
@@ -146,7 +158,12 @@ export function Admin() {
                     <Row key={index}>
                       <Field label="Label" value={social.label} onChange={(v) => setContent((d) => void (d.site.socials[index].label = v))} />
                       <Field label="URL" value={social.href} onChange={(v) => setContent((d) => void (d.site.socials[index].href = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.site.socials.splice(index, 1))}>
+                      <Button
+                        tone="danger"
+                        onClick={() => {
+                          if (window.confirm(`Remove the link “${social.label}”?`)) setContent((d) => void d.site.socials.splice(index, 1))
+                        }}
+                      >
                         Remove link
                       </Button>
                     </Row>
@@ -187,8 +204,10 @@ export function Admin() {
                       <button
                         type="button"
                         aria-label="Delete section"
-                        className="px-1 text-faint hover:text-accent"
-                        onClick={() => setContent((d) => void d.sections.splice(index, 1))}
+                        className="grid size-11 place-items-center rounded-lg text-faint hover:text-accent sm:size-9"
+                        onClick={() => {
+                          if (window.confirm(`Delete the section “${section.heading || section.label}”?`)) setContent((d) => void d.sections.splice(index, 1))
+                        }}
                       >
                         ×
                       </button>
@@ -250,17 +269,24 @@ export function Admin() {
               </div>
               {content.projects.map((project, index) => (
                 <Card
-                  key={`${project.slug}-${index}`}
+                  key={index}
                   title={`${index + 1}. ${project.title}`}
                   actions={
                     <span className="flex gap-1">
-                      <button type="button" aria-label="Move up" className="px-1 text-faint hover:text-fg" onClick={() => setContent((d) => void (d.projects = move(d.projects, index, -1) ?? d.projects))}>
+                      <button type="button" aria-label="Move up" className="grid size-11 place-items-center rounded-lg text-faint hover:text-fg sm:size-9" onClick={() => setContent((d) => void (d.projects = move(d.projects, index, -1) ?? d.projects))}>
                         ↑
                       </button>
-                      <button type="button" aria-label="Move down" className="px-1 text-faint hover:text-fg" onClick={() => setContent((d) => void (d.projects = move(d.projects, index, 1) ?? d.projects))}>
+                      <button type="button" aria-label="Move down" className="grid size-11 place-items-center rounded-lg text-faint hover:text-fg sm:size-9" onClick={() => setContent((d) => void (d.projects = move(d.projects, index, 1) ?? d.projects))}>
                         ↓
                       </button>
-                      <button type="button" aria-label="Delete" className="px-1 text-faint hover:text-accent" onClick={() => setContent((d) => void d.projects.splice(index, 1))}>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${project.title}`}
+                        className="grid size-11 place-items-center rounded-lg text-faint hover:text-accent sm:size-9"
+                        onClick={() => {
+                          if (window.confirm(`Delete the work entry “${project.title}”?`)) setContent((d) => void d.projects.splice(index, 1))
+                        }}
+                      >
                         ×
                       </button>
                     </span>
@@ -342,21 +368,27 @@ export function Admin() {
                 const linked = content.projects.filter((project) => project.companyId === company.id).length
                 return (
                   <Card
-                    key={`${company.id}-${index}`}
+                    key={index}
                     title={`${index + 1}. ${company.name}`}
                     actions={
                       <button
                         type="button"
-                        aria-label="Delete company"
-                        className="px-1 text-faint hover:text-accent"
-                        onClick={() =>
+                        aria-label={`Delete ${company.name}`}
+                        className="grid size-11 place-items-center rounded-lg text-faint hover:text-accent sm:size-9"
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `Delete the company “${company.name}”? ${linked} linked work ${linked === 1 ? 'entry' : 'entries'} will lose the company link.`,
+                            )
+                          )
+                            return
                           setContent((d) => {
                             d.companies.splice(index, 1)
                             d.projects.forEach((project) => {
                               if (project.companyId === company.id) project.companyId = ''
                             })
                           })
-                        }
+                        }}
                       >
                         ×
                       </button>
@@ -414,13 +446,20 @@ export function Admin() {
                   title={`${item.title} · ${item.org}`}
                   actions={
                     <span className="flex gap-1">
-                      <button type="button" aria-label="Move up" className="px-1 text-faint hover:text-fg" onClick={() => setContent((d) => void (d.experience = move(d.experience, index, -1) ?? d.experience))}>
+                      <button type="button" aria-label="Move up" className="grid size-11 place-items-center rounded-lg text-faint hover:text-fg sm:size-9" onClick={() => setContent((d) => void (d.experience = move(d.experience, index, -1) ?? d.experience))}>
                         ↑
                       </button>
-                      <button type="button" aria-label="Move down" className="px-1 text-faint hover:text-fg" onClick={() => setContent((d) => void (d.experience = move(d.experience, index, 1) ?? d.experience))}>
+                      <button type="button" aria-label="Move down" className="grid size-11 place-items-center rounded-lg text-faint hover:text-fg sm:size-9" onClick={() => setContent((d) => void (d.experience = move(d.experience, index, 1) ?? d.experience))}>
                         ↓
                       </button>
-                      <button type="button" aria-label="Delete" className="px-1 text-faint hover:text-accent" onClick={() => setContent((d) => void d.experience.splice(index, 1))}>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${item.title}`}
+                        className="grid size-11 place-items-center rounded-lg text-faint hover:text-accent sm:size-9"
+                        onClick={() => {
+                          if (window.confirm(`Delete the role “${item.title}” at ${item.org}?`)) setContent((d) => void d.experience.splice(index, 1))
+                        }}
+                      >
                         ×
                       </button>
                     </span>
@@ -457,7 +496,7 @@ export function Admin() {
                     <Row key={index}>
                       <Field label="Value" value={fact.value} onChange={(v) => setContent((d) => void (d.about.facts[index].value = v))} />
                       <Field label="Label" value={fact.label} onChange={(v) => setContent((d) => void (d.about.facts[index].label = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.about.facts.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete('Remove this fact?', () => setContent((d) => void d.about.facts.splice(index, 1)))}>
                         Remove
                       </Button>
                     </Row>
@@ -471,7 +510,7 @@ export function Admin() {
                     <div key={index} className="grid gap-2 rounded-[10px] border border-line p-3">
                       <Field label="Title" value={service.title} onChange={(v) => setContent((d) => void (d.services[index].title = v))} />
                       <Field label="Body" value={service.body} multiline onChange={(v) => setContent((d) => void (d.services[index].body = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.services.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove the service “${service.title}”?`, () => setContent((d) => void d.services.splice(index, 1)))}>
                         Remove service
                       </Button>
                     </div>
@@ -495,7 +534,7 @@ export function Admin() {
                       <Field label="Title" value={item.title} onChange={(v) => setContent((d) => void (d.education[index].title = v))} />
                       <Field label="Detail" value={item.detail} onChange={(v) => setContent((d) => void (d.education[index].detail = v))} />
                       <ListField label="Notes" values={item.points} onChange={(v) => setContent((d) => void (d.education[index].points = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.education.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove “${item.title}”?`, () => setContent((d) => void d.education.splice(index, 1)))}>
                         Remove
                       </Button>
                     </div>
@@ -517,7 +556,7 @@ export function Admin() {
                         <Field label="Credential ID" value={cert.credential ?? ''} onChange={(v) => setContent((d) => void (d.certifications[index].credential = v))} />
                       </Row>
                       <Field label="Verify URL" value={cert.verify ?? ''} onChange={(v) => setContent((d) => void (d.certifications[index].verify = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.certifications.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove the certificate “${cert.name}”?`, () => setContent((d) => void d.certifications.splice(index, 1)))}>
                         Remove
                       </Button>
                     </div>
@@ -535,7 +574,7 @@ export function Admin() {
                         <Field label="Title" value={honor.title} onChange={(v) => setContent((d) => void (d.honors[index].title = v))} />
                       </Row>
                       <Field label="Detail" value={honor.detail} onChange={(v) => setContent((d) => void (d.honors[index].detail = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.honors.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove the honor “${honor.title}”?`, () => setContent((d) => void d.honors.splice(index, 1)))}>
                         Remove
                       </Button>
                     </div>
@@ -554,7 +593,7 @@ export function Admin() {
                     <div key={index} className="grid gap-2 rounded-[10px] border border-line p-3">
                       <Field label="Group" value={group.title} onChange={(v) => setContent((d) => void (d.skills[index].title = v))} />
                       <ListField label="Items" values={group.items} onChange={(v) => setContent((d) => void (d.skills[index].items = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.skills.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove the skill group “${group.title}”?`, () => setContent((d) => void d.skills.splice(index, 1)))}>
                         Remove group
                       </Button>
                     </div>
@@ -570,7 +609,7 @@ export function Admin() {
                       <Field label="Language" value={language.name} onChange={(v) => setContent((d) => void (d.languages[index].name = v))} />
                       <Field label="Level" value={language.level} onChange={(v) => setContent((d) => void (d.languages[index].level = v))} />
                       <Field label="Note" value={language.note ?? ''} onChange={(v) => setContent((d) => void (d.languages[index].note = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.languages.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove “${language.name}”?`, () => setContent((d) => void d.languages.splice(index, 1)))}>
                         Remove
                       </Button>
                     </Row>
@@ -589,7 +628,7 @@ export function Admin() {
                       </Row>
                       <Field label="Period" value={item.period} onChange={(v) => setContent((d) => void (d.volunteering[index].period = v))} />
                       <ListField label="Points" values={item.points} onChange={(v) => setContent((d) => void (d.volunteering[index].points = v))} />
-                      <Button tone="danger" onClick={() => setContent((d) => void d.volunteering.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove “${item.role}” at ${item.org}?`, () => setContent((d) => void d.volunteering.splice(index, 1)))}>
                         Remove volunteering
                       </Button>
                     </div>
@@ -613,7 +652,7 @@ export function Admin() {
                         <Field label="Name" value={item.name} onChange={(v) => setContent((d) => void (d.recommendations[index].name = v))} />
                         <Field label="Role" value={item.role} onChange={(v) => setContent((d) => void (d.recommendations[index].role = v))} />
                       </Row>
-                      <Button tone="danger" onClick={() => setContent((d) => void d.recommendations.splice(index, 1))}>
+                      <Button tone="danger" onClick={() => confirmDelete(`Remove the recommendation from ${item.name}?`, () => setContent((d) => void d.recommendations.splice(index, 1)))}>
                         Remove
                       </Button>
                     </div>
@@ -793,7 +832,11 @@ function Publish() {
               <input type="file" accept="application/json" className="hidden" onChange={importFile} />
             </label>
           </div>
-          {status.text && <p className={cx('text-[13px]', status.tone === 'error' ? 'text-accent' : 'text-muted')}>{status.text}</p>}
+          {status.text && (
+            <p role={status.tone === 'error' ? 'alert' : 'status'} aria-live="polite" className={cx('text-[13px]', status.tone === 'error' ? 'text-accent' : 'text-muted')}>
+              {status.text}
+            </p>
+          )}
         </div>
       </Card>
 

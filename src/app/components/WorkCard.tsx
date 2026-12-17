@@ -9,6 +9,9 @@ import { Parallax } from './motion'
 type Layout = 'grid' | 'list' | 'magazine'
 
 export function Work({ projects, companies, layout }: { projects: Project[]; companies: Company[]; layout: Layout }) {
+  if (projects.length === 0) {
+    return <p className="mt-10 max-w-xl border-t border-line pt-6 text-[15px] text-muted">No work entries yet. Add the first one in the content studio.</p>
+  }
   if (layout === 'list') return <WorkList projects={projects} companies={companies} />
   if (layout === 'magazine') return <WorkMagazine projects={projects} />
   return (
@@ -26,10 +29,10 @@ export function WorkCard({ project, companies, index = 0 }: { project: Project; 
     <Link to={`/work/${project.slug}`} className={cx('group block', project.size === 'large' ? 'md:col-span-2' : 'md:col-span-1')} style={{ animationDelay: `${index * 60}ms` }}>
       <div className={cx('relative overflow-hidden rounded-image', project.size === 'large' ? 'aspect-[16/10]' : 'aspect-[4/5] md:aspect-[4/4.6]')} style={{ background: project.tint }}>
         <div className="absolute inset-0 transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]">
-          <Parallax src={projectPhoto(project)} alt={project.title} fallback={project.fallback} className="size-full" strength={6} />
+          <Parallax src={projectPhoto(project)} alt="" fallback={project.fallback} className="size-full" strength={6} />
         </div>
-        <span className="pointer-events-none absolute bottom-4 right-4 grid size-11 translate-y-2 place-items-center rounded-full bg-bg/90 text-fg opacity-0 backdrop-blur transition duration-500 group-hover:translate-y-0 group-hover:opacity-100">
-          <ArrowUpRight className="size-4" />
+        <span className="pointer-events-none absolute bottom-4 right-4 grid size-11 translate-y-2 place-items-center rounded-full bg-bg/90 text-fg opacity-0 backdrop-blur transition duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:translate-y-0">
+          <ArrowUpRight className="size-4" aria-hidden />
         </span>
       </div>
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -88,8 +91,11 @@ function WorkMagazine({ projects }: { projects: Project[] }) {
             <div className={cx('overflow-hidden rounded-image', wide ? 'aspect-[16/10]' : 'aspect-[3/4]')} style={{ background: project.tint }}>
               <img
                 src={projectPhoto(project)}
-                alt={project.title}
+                alt=""
+                width={1600}
+                height={1000}
                 loading="lazy"
+                decoding="async"
                 onError={(e) => (e.currentTarget.src = project.fallback)}
                 className="size-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
               />

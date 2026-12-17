@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, Award, Plus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { useCms } from '../../cms/context'
@@ -47,7 +47,8 @@ function Hero() {
         <div className="relative mx-auto w-full max-w-[1400px] px-5 pb-12 pt-32 sm:px-8 sm:pb-16">
           <p className="text-[12px] uppercase tracking-[0.18em] text-bg/80">{hero.eyebrow}</p>
           <NameBlock lines={hero.headline} className="font-display mt-4 text-bg text-[clamp(56px,12vw,180px)]" />
-          <p className="mt-6 max-w-xl text-pretty text-[17px] leading-relaxed text-bg/85 sm:text-[19px]">{hero.intro}</p>
+          <p className="mt-6 max-w-xl text-pretty text-[17px] leading-relaxed text-bg/90 sm:text-[19px]">{hero.intro}</p>
+          <HeroActions />
         </div>
       </section>
     )
@@ -61,7 +62,8 @@ function Hero() {
           <p className="text-center text-[12px] uppercase tracking-[0.18em] text-muted">{hero.eyebrow}</p>
           <NameBlock lines={hero.headline} className="font-display mx-auto mt-5 max-w-6xl text-center text-[clamp(56px,11vw,170px)]" />
           <p className="mx-auto mt-8 max-w-xl text-center text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">{hero.intro}</p>
-          <div className="mt-12 overflow-hidden rounded-image">{<Portrait className="aspect-[16/9] w-full" priority />}</div>
+          <HeroActions className="justify-center" />
+          <div className="mt-12 overflow-hidden rounded-image">{<Portrait className="aspect-[16/9] w-full" priority width={1600} height={900} />}</div>
           <p className="mt-4 text-center text-[13px] text-faint">{hero.note}</p>
         </div>
       </section>
@@ -80,6 +82,7 @@ function Hero() {
             </div>
             <NameBlock lines={hero.headline} className="font-display mt-8 text-[clamp(56px,11vw,168px)]" />
             <p className="mt-10 max-w-xl text-pretty text-[18px] leading-relaxed text-muted sm:text-[20px]">{hero.intro}</p>
+            <HeroActions className="mt-7" />
             <p className="mt-4 max-w-xl text-[13.5px] text-faint">{hero.note}</p>
           </div>
           <div className="lg:col-span-4 lg:pl-6">
@@ -101,9 +104,10 @@ function Hero() {
       <div className="relative mx-auto grid max-w-[1400px] items-end gap-10 px-5 pb-12 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
         <div>
           <p className="text-[12px] uppercase tracking-[0.18em] text-muted">{hero.eyebrow}</p>
-          <NameBlock lines={hero.headline} className="font-display mt-5 text-[clamp(60px,12vw,190px)]" />
-          <div className="mt-10 max-w-lg border-t border-line pt-5">
+          <NameBlock lines={hero.headline} className="font-display mt-5 text-[clamp(56px,10.5vw,168px)]" />
+          <div className="mt-8 max-w-lg border-t border-line pt-5">
             <p className="text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">{hero.intro}</p>
+            <HeroActions />
             <p className="mt-4 text-[13px] text-faint">{hero.note}</p>
           </div>
         </div>
@@ -118,20 +122,42 @@ function Hero() {
   )
 }
 
-function Portrait({ className, priority }: { className?: string; priority?: boolean }) {
+function HeroActions({ className }: { className?: string }) {
+  return (
+    <div className={cx('mt-6 flex flex-wrap items-center gap-x-6 gap-y-2', className)}>
+      <Link to="/#work" className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-fg px-5 text-[14px] font-medium text-bg transition-opacity hover:opacity-85">
+        View selected work <ArrowUpRight className="size-4" />
+      </Link>
+      <Link to="/#contact-form" className="link-draw inline-flex h-11 items-center text-[14px] font-medium text-fg">
+        Get in touch
+      </Link>
+    </div>
+  )
+}
+
+function Portrait({ className, priority, width = 1200, height = 1600 }: { className?: string; priority?: boolean; width?: number; height?: number }) {
   const { content } = useCms()
-  return <Parallax src={content.hero.portrait} fallback={content.hero.portraitFallback} alt={content.site.name} className={cx('rounded-image', className)} strength={5} priority={priority} />
+  return <Parallax src={content.hero.portrait} fallback={content.hero.portraitFallback} alt={content.site.name} className={cx('rounded-image', className)} strength={5} priority={priority} width={width} height={height} />
 }
 
 function NameBlock({ lines, className }: { lines: string[]; className?: string }) {
+  const reduce = useReducedMotion()
   return (
     <h1 className={className}>
       {lines.map((word, i) => (
-        <span key={i} className="block overflow-hidden pb-[0.06em] -mb-[0.06em]">
-          <motion.span className="block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 1.1, delay: 0.2 + i * 0.12, ease }}>
-            {word}
-          </motion.span>
-        </span>
+        <Fragment key={i}>
+          {i > 0 ? ' ' : null}
+          <span className="block overflow-hidden pb-[0.06em] -mb-[0.06em]">
+            <motion.span
+              className="block"
+              initial={reduce ? false : { y: '110%' }}
+              animate={{ y: 0 }}
+              transition={reduce ? { duration: 0 } : { duration: 1.1, delay: 0.2 + i * 0.12, ease }}
+            >
+              {word}
+            </motion.span>
+          </span>
+        </Fragment>
       ))}
     </h1>
   )
@@ -199,11 +225,32 @@ function SectionHead({ section, aside }: { section: Section; aside?: ReactNode }
   )
 }
 
+function workRange(projects: { year: string }[]) {
+  const years = projects.flatMap((project) => (project.year.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))
+  if (years.length === 0) return ''
+  const first = Math.min(...years)
+  const ongoing = projects.some((project) => /now|present/i.test(project.year))
+  const last = ongoing ? 'now' : String(Math.max(...years))
+  return String(first) === last ? last : `${first} to ${last}`
+}
+
 function WorkSection({ section }: { section: Section }) {
   const { content, theme } = useCms()
+  const range = workRange(content.projects)
+  const count = content.projects.length
   return (
     <>
-      <SectionHead section={section} aside={<Reveal className="hidden text-[14px] text-muted sm:block">{content.projects.length} entries, 2018 to now</Reveal>} />
+      <SectionHead
+        section={section}
+        aside={
+          count > 0 ? (
+            <Reveal className="hidden text-[14px] text-muted sm:block">
+              {count} {count === 1 ? 'entry' : 'entries'}
+              {range ? `, ${range}` : ''}
+            </Reveal>
+          ) : undefined
+        }
+      />
       <Work projects={content.projects} companies={content.companies} layout={theme.work} />
     </>
   )
@@ -261,16 +308,34 @@ function ServicesSection({ section }: { section: Section }) {
           const isOpen = open === index
           return (
             <li key={service.title} className="border-b border-line">
-              <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : index)} className="group flex w-full items-center gap-5 py-6 text-left">
-                <span className="w-8 shrink-0 text-[13px] tabular-nums text-faint">0{index + 1}</span>
-                <span className={cx('font-display flex-1 text-[clamp(24px,4vw,42px)] transition-colors', isOpen ? 'text-fg' : 'text-fg/60 group-hover:text-fg')}>{service.title}</span>
-                <span className={cx('grid size-9 shrink-0 place-items-center rounded-[10px] border border-line-strong transition-colors duration-300', isOpen && 'border-fg bg-fg text-bg')}>
-                  <Plus className={cx('size-4 transition-transform duration-500', isOpen && 'rotate-45')} />
-                </span>
-              </button>
+              <h3>
+                <button
+                  id={`service-button-${index}`}
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`service-panel-${index}`}
+                  onClick={() => setOpen(isOpen ? -1 : index)}
+                  className="group flex w-full items-center gap-5 py-6 text-left"
+                >
+                  <span className="w-8 shrink-0 text-[13px] tabular-nums text-faint">0{index + 1}</span>
+                  <span className={cx('font-display flex-1 text-[clamp(24px,4vw,42px)] transition-colors', isOpen ? 'text-fg' : 'text-fg/70 group-hover:text-fg')}>{service.title}</span>
+                  <span className={cx('grid size-10 shrink-0 place-items-center rounded-[10px] border border-line-strong transition-colors duration-300', isOpen && 'border-fg bg-fg text-bg')}>
+                    <Plus className={cx('size-4 transition-transform duration-500', isOpen && 'rotate-45')} aria-hidden />
+                  </span>
+                </button>
+              </h3>
               <AnimatePresence initial={false}>
                 {isOpen && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.45, ease }} className="overflow-hidden">
+                  <motion.div
+                    id={`service-panel-${index}`}
+                    role="region"
+                    aria-labelledby={`service-button-${index}`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.45, ease }}
+                    className="overflow-hidden"
+                  >
                     <p className="max-w-xl pb-7 pl-13 text-pretty text-[16px] leading-relaxed text-muted">{service.body}</p>
                   </motion.div>
                 )}
@@ -293,19 +358,19 @@ function CredentialsSection({ section }: { section: Section }) {
           <li key={`${cert.name}-${cert.period}`} className="grid gap-1 border-b border-bg/15 py-4 sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-4">
             <span>
               <span className="block text-[15px] font-medium">{cert.name}</span>
-              <span className="block text-[13px] text-bg/55">{cert.issuer}{cert.credential ? ` · ${cert.credential}` : ''}</span>
+              <span className="block text-[13px] text-bg/70">{cert.issuer}{cert.credential ? ` · ${cert.credential}` : ''}</span>
             </span>
-            <span className="text-[12.5px] tabular-nums text-bg/40">{cert.period}</span>
+            <span className="text-[12.5px] tabular-nums text-bg/65">{cert.period}</span>
           </li>
         ))}
       </ul>
       <div className="mt-8 grid gap-6 sm:grid-cols-3">
         {content.honors.map((honor) => (
           <div key={honor.title} className="flex gap-3">
-            <Award className="mt-0.5 size-4 shrink-0 text-bg/50" />
+            <Award className="mt-0.5 size-4 shrink-0 text-bg/70" aria-hidden />
             <div>
               <p className="text-[14px] font-medium">{honor.title}</p>
-              <p className="text-[12.5px] text-bg/55">{honor.year} · {honor.detail}</p>
+              <p className="text-[12.5px] text-bg/70">{honor.year} · {honor.detail}</p>
             </div>
           </div>
         ))}

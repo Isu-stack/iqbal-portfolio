@@ -72,6 +72,52 @@ devices. Import loads one back.
   origin listed in `ALLOWED_ORIGIN`; other sites are refused.
 - The public footer no longer links to the studio. Open `/admin/login` directly.
 
+## Search and AI discovery
+
+The site is set up so Google and AI answer engines can read it without running
+JavaScript. The Worker adds these on every request, using the live published
+content:
+
+- **One head per route**: title, description, robots, canonical URL, Open Graph,
+  Twitter Card and JSON-LD (`Person`, `WebSite`, `ProfilePage`, `AboutPage`,
+  `CreativeWork`, `BreadcrumbList`). Unknown slugs get a real 404 status and
+  `noindex`; `/admin` and `/api` always send `X-Robots-Tag: noindex, nofollow`.
+- **Readable first HTML**: `/`, `/about` and `/work/:slug` include a semantic
+  snapshot of the page text inside `#root`, so crawlers that do not run
+  JavaScript still see the full content. React replaces it on load.
+- **Machine files**: `/robots.txt` (with the sitemap URL and an explicit allow
+  list for search and AI crawlers), `/sitemap.xml` (home, about, every work
+  entry), `/llms.txt` and `/llms-full.txt` (the full CV in Markdown).
+- **Clean URLs**: trailing slashes redirect with 301, `/index.html` redirects to
+  `/`, and unknown paths show a helpful 404 page instead of redirecting home.
+- **Image hints**: explicit image dimensions, lazy loading below the fold and a
+  preload for the main image.
+
+The browser keeps the same tags in sync during client-side navigation.
+
+### Enable Google Search Console
+
+1. Deploy the Worker and set `SITE_URL` to the final public address, for example
+   `https://your-domain.com`. Without it, canonical URLs and the sitemap use the
+   request host (fine for previews, not for production).
+2. Add the site in [Google Search Console](https://search.google.com/search-console).
+   Choose **URL prefix** (or Domain) and verify ownership. For the HTML tag
+   method, copy only the `content` value from Google's meta tag into the
+   `GOOGLE_SITE_VERIFICATION` Worker variable. The Worker then adds
+   `<meta name="google-site-verification" ...>` to every page.
+3. In Search Console open **Indexing → Sitemaps** and submit
+   `https://your-domain.com/sitemap.xml`.
+4. Use **URL Inspection** on `/`, `/about` and one `/work/...` page, then choose
+   **Request indexing**.
+5. Check `https://your-domain.com/robots.txt` in a browser. It must list
+   `Allow: /`, `Disallow: /admin`, `Disallow: /api/` and the sitemap URL.
+6. Optional checks: Rich Results Test for the JSON-LD, and PageSpeed Insights
+   for Core Web Vitals.
+
+`SITE_URL` and `GOOGLE_SITE_VERIFICATION` are plain Worker variables, not
+secrets. You can also test the markup locally with
+`curl -s http://localhost:5173/ | head -80`.
+
 ## Images
 
 Project photos are in `public/images`. Each project also has its own
@@ -94,6 +140,8 @@ Set these secrets on the Worker (Settings, Variables and Secrets):
 | Name | Purpose |
 | --- | --- |
 | `ADMIN_TOKEN` | Admin password for `/admin/login`, and the key that signs the session cookie. Without it, login and publish return 503. |
+| `SITE_URL` | Public origin used in canonical URLs, Open Graph and the sitemap, e.g. `https://your-domain.com`. Recommended in production. |
+| `GOOGLE_SITE_VERIFICATION` | Optional. The `content` value from Google Search Console's HTML-tag verification. |
 | `RESEND_API_KEY` | Sends the contact form by email. Without it, the form says it is not connected. |
 | `CONTACT_TO` | Your inbox. Defaults to `contact.iqbalsaepul@gmail.com`. |
 | `CONTACT_FROM` | An address on a domain verified in Resend. |

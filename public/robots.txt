@@ -1,0 +1,5 @@
+# Fallback for static hosting. The Worker serves a version with the full sitemap URL.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/

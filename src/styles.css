@@ -16,7 +16,7 @@
   --color-line-strong: #c9c3b7;
   --color-fg: #141311;
   --color-muted: #6a665e;
-  --color-faint: #9c978d;
+  --color-faint: #6f6a60;
   --color-accent: #2f3bff;
 
   --radius-control: 14px;
@@ -60,7 +60,13 @@
   html {
     background: var(--color-bg);
     color-scheme: light;
-    overscroll-behavior-y: none;
+    scrollbar-color: var(--color-line-strong) var(--color-bg);
+  }
+  @media (pointer: fine) {
+    /* Keep pull-to-refresh and natural overscroll on touch screens. */
+    html {
+      overscroll-behavior-y: none;
+    }
   }
   body {
     background: var(--color-bg);
@@ -72,13 +78,30 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: clip;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
   button,
   input,
-  textarea {
+  textarea,
+  select {
     font: inherit;
     letter-spacing: inherit;
     color: inherit;
+  }
+  button:not(:disabled),
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -95,10 +118,27 @@
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
+      animation: none !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
+}
+
+/* Full-bleed bars keep their content clear of notches in landscape. */
+.safe-inline {
+  padding-left: max(1.25rem, env(safe-area-inset-left));
+  padding-right: max(1.25rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .safe-inline {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+.safe-menu {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 /* Display type: Bricolage's optical size and width axes give it character at

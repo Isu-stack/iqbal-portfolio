@@ -17,8 +17,8 @@ export function About() {
             <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
               {content.site.socials.map((social) => (
                 <li key={social.label}>
-                  <a href={social.href} className="link-draw inline-flex items-center gap-1 text-muted hover:text-fg">
-                    {social.label} <ArrowUpRight className="size-3.5" />
+                  <a href={social.href} target="_blank" rel="me noreferrer" className="link-draw inline-flex min-h-6 items-center gap-1 text-muted hover:text-fg">
+                    {social.label} <ArrowUpRight className="size-3.5" aria-hidden />
                   </a>
                 </li>
               ))}
@@ -42,7 +42,7 @@ export function About() {
         <div>
           <Reveal className="flex flex-col gap-5 text-pretty text-[17px] leading-relaxed text-muted sm:text-[19px]">
             {content.about.paragraphs.map((paragraph, index) => (
-              <p key={paragraph} className={index === 0 ? 'text-[19px] text-fg sm:text-[23px]' : undefined}>
+              <p key={index} className={index === 0 ? 'text-[19px] text-fg sm:text-[23px]' : undefined}>
                 {paragraph}
               </p>
             ))}
@@ -85,8 +85,8 @@ export function About() {
           <Reveal delay={0.18} className="mt-14">
             <h2 className="text-[12px] uppercase tracking-[0.14em] text-faint">Education</h2>
             <ol className="mt-4 border-t border-line">
-              {content.education.map((item) => (
-                <li key={`${item.school}-${item.title}`} className="grid gap-2 border-b border-line py-6 sm:grid-cols-[170px_1fr] sm:gap-8">
+              {content.education.map((item, index) => (
+                <li key={`${item.school}-${index}`} className="grid gap-2 border-b border-line py-6 sm:grid-cols-[170px_1fr] sm:gap-8">
                   <span className="text-[13px] tabular-nums text-faint">{item.period}</span>
                   <div>
                     <p className="text-[16px] font-medium">{item.title}</p>

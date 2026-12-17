@@ -79,7 +79,7 @@ export function AdminLogin() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="h-12 w-full rounded-[var(--radius-control)] border border-line-strong bg-transparent px-4 text-[15px] outline-none transition-colors focus:border-fg"
+                className="h-12 w-full rounded-[var(--radius-control)] border border-line-strong bg-transparent px-4 text-[15px] transition-colors focus:border-fg"
               />
             </label>
             <button

@@ -3,7 +3,7 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { cx } from '../app/lib/cx'
 
 export const inputClass =
-  'w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-[14px] text-fg outline-none focus:border-accent'
+  'w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-[14px] text-fg transition-colors focus:border-accent'
 
 export function Field({
   label,
@@ -43,7 +43,7 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
       <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="size-7 cursor-pointer rounded border-0 bg-transparent p-0" aria-label={label} />
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] leading-tight text-muted">{label}</span>
-        <input value={value} onChange={(e) => onChange(e.target.value)} className="w-full bg-transparent text-[12px] tabular-nums outline-none" />
+        <input value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-[4px] bg-transparent text-[12px] tabular-nums" />
       </span>
     </label>
   )
@@ -96,14 +96,14 @@ export function ListField({ label, values, onChange, placeholder }: { label: str
           <div key={index} className="flex items-start gap-1.5">
             <textarea className={cx(inputClass, 'resize-y leading-relaxed')} rows={value.length > 90 ? 3 : 1} value={value} placeholder={placeholder} onChange={(e) => update(index, e.target.value)} />
             <div className="flex shrink-0 flex-col">
-              <button type="button" aria-label="Move up" onClick={() => move(index, -1)} className="px-1 text-faint hover:text-fg">
+              <button type="button" aria-label={`Move line ${index + 1} up`} onClick={() => move(index, -1)} className="grid size-7 place-items-center text-faint hover:text-fg">
                 ↑
               </button>
-              <button type="button" aria-label="Move down" onClick={() => move(index, 1)} className="px-1 text-faint hover:text-fg">
+              <button type="button" aria-label={`Move line ${index + 1} down`} onClick={() => move(index, 1)} className="grid size-7 place-items-center text-faint hover:text-fg">
                 ↓
               </button>
             </div>
-            <button type="button" aria-label="Remove" onClick={() => onChange(values.filter((_, i) => i !== index))} className="shrink-0 px-1 text-faint hover:text-accent">
+            <button type="button" aria-label={`Remove line ${index + 1}`} onClick={() => onChange(values.filter((_, i) => i !== index))} className="grid size-8 shrink-0 place-items-center text-faint hover:text-accent">
               ×
             </button>
           </div>
