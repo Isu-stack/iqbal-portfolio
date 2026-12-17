@@ -5,6 +5,17 @@ import { cors } from 'hono/cors'
 
 import { defaultContent } from '../data/content'
 import type { Content } from '../data/types'
+import {
+  hashPassword,
+  randomToken,
+  supabaseCreateAdmin,
+  supabaseGetAdmin,
+  supabaseGetAdminByEmail,
+  supabaseSetOtp,
+  supabaseUpdateAdmin,
+  supabaseClearOtp,
+  verifyPassword,
+} from '../lib/supabase'
 import { llmsFullTxt, llmsTxt, robotsTxt, sitemapXml } from '../seo/files'
 import { buildSeo, isPublicRoute, normalizeOrigin, normalizePath, renderHead, resolveRoute } from '../seo/meta'
 import { renderSnapshot } from '../seo/snapshot'
@@ -22,6 +33,9 @@ type Env = {
   CONTACT_TO?: string
   CONTACT_FROM?: string
   ADMIN_TOKEN?: string
+  SESSION_SECRET?: string
+  SUPABASE_URL?: string
+  SUPABASE_SERVICE_ROLE_KEY?: string
   ALLOWED_ORIGIN?: string
   /** Public site origin, e.g. https://yourdomain.com. Used in canonical URLs, sitemap and og:url. */
   SITE_URL?: string
@@ -86,8 +100,13 @@ async function constantTimeEqual(a: string, b: string) {
   return diff === 0
 }
 
+// The session signing key. ADMIN_TOKEN is the legacy key; when the CMS runs
+// on Supabase the session is signed with SESSION_SECRET (or the Supabase
+// service role key as a last resort). All three must be stable secrets.
+const sessionKey = (env: Env) => env.ADMIN_TOKEN ?? env.SESSION_SECRET ?? env.SUPABASE_SERVICE_ROLE_KEY ?? ''
+
 // A session is `<payload>.<signature>`. The payload holds the expiry time and
-// the signature is HMAC-SHA256 with ADMIN_TOKEN as the key. Rotating the
+// the signature is HMAC-SHA256 with the session key. Rotating the
 // password invalidates every open session, and the browser never sees a copy
 // of the password after sign-in.
 async function createSession(token: string) {
@@ -111,7 +130,8 @@ async function verifySession(token: string, value: string | undefined) {
 }
 
 async function isAuthed(c: Ctx) {
-  const token = c.env?.ADMIN_TOKEN
+  const env = c.env ?? ({} as Env)
+  const token = sessionKey(env)
   if (!token) return false
   return verifySession(token, getCookie(c, SESSION_COOKIE))
 }
@@ -200,6 +220,28 @@ function securityHeaders(url: string) {
   return headers
 }
 
+// Send an email via Resend when the key is set (contact form or OTP).
+const sendResendEmail = async (
+  env: Env,
+  to: string,
+  subject: string,
+  text: string,
+): Promise<boolean> => {
+  const key = env.RESEND_API_KEY
+  if (!key) return false
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.CONTACT_FROM ?? 'Portfolio contact <onboarding@resend.dev>',
+      to: [to],
+      subject,
+      text,
+    }),
+  })
+  return response.ok
+}
+
 app.use('*', async (c, next) => {
   await next()
   const headers = securityHeaders(c.req.url)
@@ -264,15 +306,38 @@ app.post('/api/auth/login', async (c) => {
   if (!limited.allowed) return tooMany(c, limited.retryAfter, 'Too many attempts. Try again in a few minutes.')
 
   const env = c.env ?? ({} as Env)
-  if (!env.ADMIN_TOKEN) return c.json({ error: 'Admin login is not set up yet. Add the ADMIN_TOKEN secret on the Worker.' }, 503)
   if (!fromSameOrigin(c)) return c.json({ error: 'Request refused.' }, 403)
 
-  const body = await c.req.json<{ token?: unknown }>().catch(() => null)
-  const token = typeof body?.token === 'string' ? body.token.slice(0, 512) : ''
-  if (!token || !(await constantTimeEqual(token, env.ADMIN_TOKEN))) return c.json({ error: 'That password is not correct.' }, 401)
+  // Legacy token login (ADMIN_TOKEN is set).
+  if (env.ADMIN_TOKEN) {
+    const body = await c.req.json<{ token?: unknown }>().catch(() => null)
+    const token = typeof body?.token === 'string' ? body.token.slice(0, 512) : ''
+    if (!token || !(await constantTimeEqual(token, env.ADMIN_TOKEN))) return c.json({ error: 'That password is not correct.' }, 401)
+    setCookie(c, SESSION_COOKIE, await createSession(env.ADMIN_TOKEN), { ...cookieOptions(c), maxAge: SESSION_TTL_SEC })
+    return c.json({ ok: true })
+  }
 
-  setCookie(c, SESSION_COOKIE, await createSession(env.ADMIN_TOKEN), { ...cookieOptions(c), maxAge: SESSION_TTL_SEC })
-  return c.json({ ok: true })
+  // Supabase admin login by email + password.
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+    const body = await c.req.json<{ email?: string; password?: string }>().catch(() => null)
+    const email = typeof body?.email === 'string' ? body.email.trim() : ''
+    const password = typeof body?.password === 'string' ? body.password : ''
+    if (!email || !password) return c.json({ error: 'Email and password are required.' }, 400)
+
+    const admin = await supabaseGetAdminByEmail(env, email)
+    if (!admin) return c.json({ error: 'No admin account found for that email.' }, 404)
+    const pwOk = await verifyPassword(password, admin.password_hash)
+    if (!pwOk) return c.json({ error: 'That password is not correct.' }, 401)
+
+    const mustChangePassword = admin.must_change_password
+    const token = sessionKey(env)
+    if (!token) return c.json({ error: 'Session key not configured.' }, 500)
+    setCookie(c, SESSION_COOKIE, await createSession(token), { ...cookieOptions(c), maxAge: SESSION_TTL_SEC })
+    return c.json({ ok: true, mustChangePassword })
+  }
+
+  // Neither ADMIN_TOKEN nor Supabase is configured.
+  return c.json({ error: 'Admin login is not set up yet.' }, 503)
 })
 
 app.post('/api/auth/logout', (c) => {
@@ -282,6 +347,97 @@ app.post('/api/auth/logout', (c) => {
 })
 
 app.get('/api/auth/session', async (c) => c.json({ authenticated: await isAuthed(c) }))
+
+// ---------------------------------------------------------------- auth setup
+
+// Creates a random CMS admin password in Supabase and shows it once. Only runs
+// when ADMIN_TOKEN is not set.
+app.post('/api/auth/setup', async (c) => {
+  const env = c.env ?? ({} as Env)
+  if (env.ADMIN_TOKEN) return c.json({ ok: true, message: 'Already configured with ADMIN_TOKEN.' })
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return c.json({ error: 'Supabase is not configured.' }, 503)
+
+  const body = await c.req.json<{ email?: unknown }>().catch(() => null)
+  const email = typeof body?.email === 'string' ? body.email.trim() : ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'Enter a valid admin email address.' }, 400)
+
+  const existing = await supabaseGetAdmin(env)
+  if (existing) return c.json({ ok: true, email: existing.email, message: 'Admin account already exists.' })
+
+  const password = randomToken(24)
+  const passwordHash = await hashPassword(password)
+  const created = await supabaseCreateAdmin(env, email, passwordHash)
+  if (!created) return c.json({ error: 'Could not create admin account.' }, 502)
+
+  await sendResendEmail(env, email, 'Your CMS setup password', `Your random CMS login password is: ${password}
+Change it at your first login.`)
+  return c.json({ ok: true, email, password, mustChangePassword: true })
+})
+
+// Change the CMS password after first login (or any time with a session).
+app.post('/api/auth/change-password', async (c) => {
+  if (!(await isAuthed(c))) return c.json({ error: 'Sign in at /admin/login to change the password.' }, 401)
+
+  const env = c.env ?? ({} as Env)
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return c.json({ error: 'Supabase is not configured.' }, 503)
+
+  const body = await c.req.json<{ newPassword?: unknown }>().catch(() => null)
+  const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : ''
+  if (newPassword.length < 8) return c.json({ error: 'Password must be at least 8 characters.' }, 400)
+
+  const admin = await supabaseGetAdmin(env)
+  if (!admin) return c.json({ error: 'No admin account found.' }, 404)
+
+  const passwordHash = await hashPassword(newPassword)
+  const updated = await supabaseUpdateAdmin(env, admin.id, {
+    password_hash: passwordHash,
+    must_change_password: false,
+  })
+  if (!updated) return c.json({ error: 'Could not change the password.' }, 502)
+
+  return c.json({ ok: true })
+})
+
+// Request a one‑time code sent to the admin email address.
+app.post('/api/auth/otp-send', async (c) => {
+  const limited = await rateLimit(c, 'otp', 5, 15 * 60)
+  if (!limited.allowed) return tooMany(c, limited.retryAfter, 'Too many codes requested. Try again later.')
+
+  const env = c.env ?? ({} as Env)
+  const body = await c.req.json<{ email?: unknown }>().catch(() => null)
+  const email = typeof body?.email === 'string' ? body.email.trim() : ''
+  if (!email) return c.json({ error: 'Email is required.' }, 400)
+
+  const admin = await supabaseGetAdminByEmail(env, email)
+  if (!admin) return c.json({ error: 'No admin account found for that email.' }, 404)
+
+  const code = await supabaseSetOtp(env, admin.id)
+  await sendResendEmail(env, admin.email, 'Your CMS sign‑in code', `Your sign‑in code is: ${code}
+It expires in 5 minutes.`)
+  return c.json({ ok: true })
+})
+
+// Verify a one‑time code and sign in.
+app.post('/api/auth/otp-verify', async (c) => {
+  const env = c.env ?? ({} as Env)
+  const body = await c.req.json<{ email?: unknown; code?: unknown }>().catch(() => null)
+  const email = typeof body?.email === 'string' ? body.email.trim() : ''
+  const code = typeof body?.code === 'string' ? body.code : ''
+  if (!email || !code) return c.json({ error: 'Email and code are required.' }, 400)
+
+  const admin = await supabaseGetAdminByEmail(env, email)
+  if (!admin || !admin.otp_code || !admin.otp_expires) return c.json({ error: 'No pending code for that email.' }, 404)
+  if (new Date(admin.otp_expires).getTime() < Date.now()) return c.json({ error: 'The code has expired. Request a new one.' }, 400)
+  const codeOk = await constantTimeEqual(code, admin.otp_code)
+  if (!codeOk) return c.json({ error: 'That code is not correct.' }, 401)
+
+  await supabaseClearOtp(env, admin.id)
+
+  const token = sessionKey(env)
+  if (!token) return c.json({ error: 'Session key not configured.' }, 500)
+  setCookie(c, SESSION_COOKIE, await createSession(token), { ...cookieOptions(c), maxAge: SESSION_TTL_SEC })
+  return c.json({ ok: true, mustChangePassword: admin.must_change_password })
+})
 
 // ---------------------------------------------------------------- public routes
 
