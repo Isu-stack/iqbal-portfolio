@@ -15,14 +15,16 @@ Hono on a Cloudflare Worker, content stored in a Durable Object.
   Each one sets colours, both fonts, corner radius, density, hero layout, work
   layout and navigation. Visitors can switch themes from the palette button;
   the CMS sets the default.
-- A CMS at `/admin`: edit every field, upload images, reorder or hide sections,
-  change the palette and typography, export and import JSON, and publish.
+- A CMS at `/admin` behind a login at `/admin/login`: edit every field, upload
+  images, reorder, hide, add or delete sections, edit languages, volunteering
+  and companies, change the palette and typography, export and import JSON,
+  and publish. Every collection on the site has add, edit and delete controls.
 
 ## Run it
 
 ```sh
 bun install
-bun run dev        # http://localhost:5173  (site)  /admin (studio)
+bun run dev        # http://localhost:5173  (site)  /admin/login (studio)
 bun run build      # dist/client + dist/portfolio/index.js
 bun run typecheck
 bun run test
@@ -46,6 +48,30 @@ the document to a Durable Object through `PUT /api/content`, and from then on
 every visitor gets it. Export JSON keeps a backup and moves a draft between
 devices. Import loads one back.
 
+## Admin access and security
+
+- `/admin` and `/admin/*` answer with a redirect to `/admin/login` unless the
+  request carries a valid session cookie. The Worker checks the cookie again on
+  every publish; there is no token in the page or in browser storage.
+- Sign in at `/admin/login` with the `ADMIN_TOKEN` secret. The Worker compares
+  the password in constant time and answers with an HttpOnly, Secure,
+  SameSite=Strict cookie that expires after 8 hours. The cookie is signed with
+  HMAC-SHA256 using `ADMIN_TOKEN` as the key, so changing the password signs
+  every session out. `POST /api/auth/logout` clears it.
+- `PUT /api/content` needs the session cookie, a same-origin request and valid
+  JSON with `content` and `theme`, up to 512 KB.
+- Rate limits are kept per IP in the Durable Object: login 10 attempts per 15
+  minutes, contact form 5 messages per 10 minutes, publish 30 per 10 minutes.
+  Over the limit the API answers 429 with `Retry-After`.
+- Every response carries a Content-Security-Policy, HSTS, `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and
+  `Cross-Origin-Opener-Policy`.
+- Contact input is trimmed to a length limit and stripped of control characters
+  before validation, and HTML in the email is escaped. Contact CORS allows the
+  site itself, local previews, a `null` origin (the one-file download) and any
+  origin listed in `ALLOWED_ORIGIN`; other sites are refused.
+- The public footer no longer links to the studio. Open `/admin/login` directly.
+
 ## Images
 
 Project photos are in `public/images`. Each project also has its own
@@ -67,10 +93,11 @@ Set these secrets on the Worker (Settings, Variables and Secrets):
 
 | Name | Purpose |
 | --- | --- |
-| `ADMIN_TOKEN` | Password for publishing from `/admin`. Without it, publish returns 503. |
+| `ADMIN_TOKEN` | Admin password for `/admin/login`, and the key that signs the session cookie. Without it, login and publish return 503. |
 | `RESEND_API_KEY` | Sends the contact form by email. Without it, the form says it is not connected. |
 | `CONTACT_TO` | Your inbox. Defaults to `contact.iqbalsaepul@gmail.com`. |
 | `CONTACT_FROM` | An address on a domain verified in Resend. |
+| `ALLOWED_ORIGIN` | Optional. Extra origins, comma separated, that may post the contact form (for a copy of `portfolio.html` hosted elsewhere). |
 
 Then test the form:
 

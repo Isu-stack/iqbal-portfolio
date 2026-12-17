@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { defaultContent } from '../data/content'
 import { applyTheme, defaultTheme, themes } from '../data/themes'
-import type { Content, SiteState, Theme } from '../data/types'
+import type { Content, CoreSectionId, Section, SiteState, Theme } from '../data/types'
 
 const LOCAL_KEY = 'iqbal-portfolio-cms-v1'
 
@@ -32,7 +32,18 @@ function normalizeContent(content: Content): Content {
     delete next.company
     return next
   })
-  return { ...content, companies, projects }
+  return { ...content, companies, projects, sections: normalizeSections(content.sections) }
+}
+
+const CORE_SECTIONS: CoreSectionId[] = ['work', 'about', 'services', 'credentials', 'experience']
+
+// Older drafts stored only an `id` on each section. Give every section its
+// `kind`, and treat any unknown id as a free-text custom section.
+function normalizeSections(sections: Section[] | undefined): Section[] {
+  return (sections ?? []).map((section) => ({
+    ...section,
+    kind: section.kind ?? (CORE_SECTIONS.includes(section.id as CoreSectionId) ? (section.id as CoreSectionId) : 'custom'),
+  }))
 }
 
 function readLocal(): SiteState | null {
@@ -70,7 +81,7 @@ interface CmsValue {
   setTheme: (updater: Partial<Theme> | ((draft: Theme) => Theme)) => void
   replaceState: (state: SiteState) => void
   reset: () => void
-  saveRemote: (token: string) => Promise<{ ok: boolean; error?: string }>
+  saveRemote: () => Promise<{ ok: boolean; error?: string }>
   exportState: () => void
   clearLocal: () => void
 }
@@ -148,14 +159,16 @@ export function CmsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const saveRemote = useCallback(
-    async (token: string) => {
+    async () => {
       try {
         const response = await fetch('/api/content', {
           method: 'PUT',
-          headers: { 'content-type': 'application/json', 'x-cms-token': token },
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
           body: JSON.stringify(state),
         })
         const body = (await response.json().catch(() => ({}))) as { error?: string }
+        if (response.status === 401) return { ok: false, error: 'Your session has ended. Sign in again to publish.' }
         if (!response.ok) return { ok: false, error: body.error ?? `Save failed (${response.status}).` }
         return { ok: true }
       } catch {

@@ -1,12 +1,12 @@
-import { ArrowLeft, Check, Download, RotateCcw, Save, Upload } from 'lucide-react'
-import { useState, type ChangeEvent } from 'react'
-import { Link } from 'react-router'
+import { ArrowLeft, Check, Download, LogOut, RotateCcw, Save, Upload } from 'lucide-react'
+import { useEffect, useState, type ChangeEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
 
 import { isSiteState, useCms } from '../../cms/context'
 import { Button, Card, ColorField, Field, ImageField, ListField, Row, inputClass } from '../../cms/ui'
 import { defaultProjectFallback } from '../../data/content'
 import { fontOptions, themes } from '../../data/themes'
-import type { Theme } from '../../data/types'
+import type { CoreSectionId, Section, Theme } from '../../data/types'
 import { cx } from '../lib/cx'
 
 const tabs = [
@@ -24,12 +24,35 @@ const tabs = [
 
 type Tab = (typeof tabs)[number][0]
 
-const TOKEN_KEY = 'iqbal-portfolio-cms-token'
+const coreSectionIds: CoreSectionId[] = ['work', 'about', 'services', 'credentials', 'experience']
+const isCustomSection = (section: Section) => !coreSectionIds.includes((section.kind ?? section.id) as CoreSectionId)
 
 export function Admin() {
   const cms = useCms()
   const { content, theme, setContent, setTheme } = cms
   const [tab, setTab] = useState<Tab>('site')
+  const navigate = useNavigate()
+  const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/auth/session', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+      .then(async (res) => ((res.ok ? await res.json() : { authenticated: false }) as { authenticated?: boolean }))
+      .then((data) => {
+        if (alive) setAuth(data.authenticated ? 'in' : 'out')
+      })
+      .catch(() => {
+        if (alive) setAuth('out')
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  async function logout() {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null)
+    navigate('/admin/login', { replace: true })
+  }
 
   const move = <T,>(list: T[], from: number, by: number) => {
     const next = [...list]
@@ -38,6 +61,11 @@ export function Admin() {
     ;[next[from], next[to]] = [next[to], next[from]]
     return next
   }
+
+  if (auth === 'checking') {
+    return <div className="mx-auto flex min-h-screen max-w-[1400px] items-center justify-center px-5 text-[14px] text-muted">Checking access…</div>
+  }
+  if (auth === 'out') return <Navigate to="/admin/login" replace />
 
   return (
     <div className="mx-auto min-h-screen max-w-[1400px] px-4 pb-24 pt-24 sm:px-8">
@@ -52,7 +80,12 @@ export function Admin() {
             live site.
           </p>
         </div>
-        <p className="text-[12px] text-faint">Draft revision {cms.revision}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-[12px] text-faint">Draft revision {cms.revision}</p>
+          <Button onClick={logout}>
+            <LogOut className="size-3.5" /> Sign out
+          </Button>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[220px_1fr]">
@@ -127,15 +160,50 @@ export function Admin() {
 
           {tab === 'sections' && (
             <section className="flex flex-col gap-4">
-              <p className="text-[13px] leading-relaxed text-muted">Turn a section off, rename it, or move it. The hero always stays first and the contact block always stays last.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="max-w-xl text-[13px] leading-relaxed text-muted">
+                  Turn a section off, rename it, or move it. Add a custom section for extra text. The hero always stays first and the contact block always stays last.
+                </p>
+                <Button
+                  tone="solid"
+                  onClick={() =>
+                    setContent((d) => {
+                      let n = d.sections.length + 1
+                      while (d.sections.some((section) => section.id === `custom-${n}`)) n++
+                      d.sections.push({ id: `custom-${n}`, kind: 'custom', label: 'Custom', heading: 'New section', kicker: '', visible: true, body: [''] })
+                    })
+                  }
+                >
+                  + Add section
+                </Button>
+              </div>
               {content.sections.map((section, index) => (
-                <Card key={section.id} title={`${index + 1}. ${section.label}`} open>
+                <Card
+                  key={section.id}
+                  title={`${index + 1}. ${section.label}`}
+                  open
+                  actions={
+                    isCustomSection(section) ? (
+                      <button
+                        type="button"
+                        aria-label="Delete section"
+                        className="px-1 text-faint hover:text-accent"
+                        onClick={() => setContent((d) => void d.sections.splice(index, 1))}
+                      >
+                        ×
+                      </button>
+                    ) : undefined
+                  }
+                >
                   <div className="grid gap-3">
                     <Row>
                       <Field label="Menu label" value={section.label} onChange={(v) => setContent((d) => void (d.sections[index].label = v))} />
                       <Field label="Heading" value={section.heading} onChange={(v) => setContent((d) => void (d.sections[index].heading = v))} />
                     </Row>
                     <Field label="Kicker" value={section.kicker} multiline onChange={(v) => setContent((d) => void (d.sections[index].kicker = v))} />
+                    {isCustomSection(section) && (
+                      <ListField label="Paragraphs" values={section.body ?? []} onChange={(v) => setContent((d) => void (d.sections[index].body = v))} />
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="flex items-center gap-2 text-[13px] text-muted">
                         <input type="checkbox" checked={section.visible} onChange={(e) => setContent((d) => void (d.sections[index].visible = e.target.checked))} />
@@ -502,8 +570,12 @@ export function Admin() {
                       <Field label="Language" value={language.name} onChange={(v) => setContent((d) => void (d.languages[index].name = v))} />
                       <Field label="Level" value={language.level} onChange={(v) => setContent((d) => void (d.languages[index].level = v))} />
                       <Field label="Note" value={language.note ?? ''} onChange={(v) => setContent((d) => void (d.languages[index].note = v))} />
+                      <Button tone="danger" onClick={() => setContent((d) => void d.languages.splice(index, 1))}>
+                        Remove
+                      </Button>
                     </Row>
                   ))}
+                  <Button onClick={() => setContent((d) => void d.languages.push({ name: 'New language', level: '', note: '' }))}>+ Add language</Button>
                 </div>
               </Card>
 
@@ -517,8 +589,18 @@ export function Admin() {
                       </Row>
                       <Field label="Period" value={item.period} onChange={(v) => setContent((d) => void (d.volunteering[index].period = v))} />
                       <ListField label="Points" values={item.points} onChange={(v) => setContent((d) => void (d.volunteering[index].points = v))} />
+                      <Button tone="danger" onClick={() => setContent((d) => void d.volunteering.splice(index, 1))}>
+                        Remove volunteering
+                      </Button>
                     </div>
                   ))}
+                  <Button
+                    onClick={() =>
+                      setContent((d) => void d.volunteering.push({ role: 'New role', org: '', period: '', points: [''] }))
+                    }
+                  >
+                    + Add volunteering
+                  </Button>
                 </div>
               </Card>
 
@@ -663,25 +745,13 @@ export function Admin() {
 
 function Publish() {
   const { saveRemote, exportState, replaceState, reset, clearLocal } = useCms()
-  const [token, setToken] = useState(() => {
-    try {
-      return localStorage.getItem(TOKEN_KEY) ?? ''
-    } catch {
-      return ''
-    }
-  })
   const [status, setStatus] = useState<{ tone: 'ok' | 'error' | 'idle'; text: string }>({ tone: 'idle', text: '' })
   const [busy, setBusy] = useState(false)
 
   async function publish() {
     setBusy(true)
     setStatus({ tone: 'idle', text: 'Saving…' })
-    try {
-      localStorage.setItem(TOKEN_KEY, token)
-    } catch {
-      // A blocked storage area only means the token is asked for again later.
-    }
-    const result = await saveRemote(token)
+    const result = await saveRemote()
     setStatus(result.ok ? { tone: 'ok', text: 'Published. The live site now serves this content.' } : { tone: 'error', text: result.error ?? 'Save failed.' })
     setBusy(false)
   }
@@ -708,10 +778,9 @@ function Publish() {
       <Card title="Publish to the live site" open>
         <div className="grid gap-3">
           <p className="text-[13px] leading-relaxed text-muted">
-            Publishing writes your content to the site’s own storage on Cloudflare, so every visitor sees it. It needs the admin token set as a secret on
-            the Worker: <code className="rounded bg-surface-2 px-1.5 py-0.5 text-[12px]">ADMIN_TOKEN</code>.
+            Publishing writes your content to the site’s own storage on Cloudflare, so every visitor sees it. It uses your signed-in admin session; the session
+            ends after 8 hours or when you sign out.
           </p>
-          <Field label="Admin token" value={token} type="password" onChange={setToken} hint="Kept in this browser only" />
           <div className="flex flex-wrap items-center gap-2">
             <Button tone="solid" onClick={publish}>
               <Save className="size-3.5" /> {busy ? 'Publishing…' : 'Publish'}

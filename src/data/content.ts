@@ -48,6 +48,7 @@ export const defaultContent: Content = {
   sections: [
     {
       id: 'work',
+      kind: 'work',
       label: 'Work',
       heading: 'Selected work',
       kicker: 'Roles and builds, 2018 to now. Every entry is a place where something had to keep running.',
@@ -55,6 +56,7 @@ export const defaultContent: Content = {
     },
     {
       id: 'about',
+      kind: 'about',
       label: 'About',
       heading: 'The work behind the uptime',
       kicker: 'How I think about systems, people and the records that connect them.',
@@ -62,6 +64,7 @@ export const defaultContent: Content = {
     },
     {
       id: 'services',
+      kind: 'services',
       label: 'Services',
       heading: 'What I do',
       kicker: 'Four areas, done properly. Most roles cover two of them at once.',
@@ -69,6 +72,7 @@ export const defaultContent: Content = {
     },
     {
       id: 'credentials',
+      kind: 'credentials',
       label: 'Credentials',
       heading: 'Certified, and still learning',
       kicker: 'Ten credentials across networking, service management, security and delivery.',
@@ -76,6 +80,7 @@ export const defaultContent: Content = {
     },
     {
       id: 'experience',
+      kind: 'experience',
       label: 'Experience',
       heading: 'Where I have worked',
       kicker: 'Full history from the LinkedIn profile, with the outcomes written out.',

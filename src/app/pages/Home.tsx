@@ -156,7 +156,7 @@ function Marquee() {
 
 function SectionBlock({ section }: { section: Section }) {
   const { theme } = useCms()
-  const kind = section.id
+  const kind = section.kind ?? section.id
   return (
     <section id={section.id} className={cx('mx-auto max-w-[1400px] scroll-mt-20 px-5 sm:px-8', sectionPad[theme.density])}>
       {kind === 'work' && <WorkSection section={section} />}
@@ -164,7 +164,24 @@ function SectionBlock({ section }: { section: Section }) {
       {kind === 'services' && <ServicesSection section={section} />}
       {kind === 'credentials' && <CredentialsSection section={section} />}
       {kind === 'experience' && <ExperienceSection section={section} />}
+      {kind === 'custom' && <CustomSection section={section} />}
     </section>
+  )
+}
+
+// A free-text section added from the CMS: heading, kicker and paragraphs.
+function CustomSection({ section }: { section: Section }) {
+  return (
+    <>
+      <SectionHead section={section} />
+      <Reveal className="mt-8 flex max-w-2xl flex-col gap-4 text-pretty text-[16.5px] leading-relaxed text-muted">
+        {(section.body ?? [])
+          .filter((paragraph) => paragraph.trim())
+          .map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+      </Reveal>
+    </>
   )
 }
 

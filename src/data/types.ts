@@ -16,12 +16,18 @@ export interface HeroCopy {
   note: string
 }
 
+export type CoreSectionId = 'work' | 'about' | 'services' | 'credentials' | 'experience'
+
 export interface Section {
-  id: 'work' | 'about' | 'services' | 'credentials' | 'experience'
+  id: string
+  /** Which block to render. The five core sections leave it empty and use `id`. */
+  kind?: CoreSectionId | 'custom'
   label: string
   heading: string
   kicker: string
   visible: boolean
+  /** Paragraphs for a custom section. */
+  body?: string[]
 }
 
 export interface Stat {

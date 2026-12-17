@@ -90,10 +90,7 @@ export function Footer() {
             {content.site.location}, {time}
           </p>
           <p className="text-faint sm:text-right">
-            © {new Date().getFullYear()} {content.site.name} ·{' '}
-            <Link to="/admin" className="link-draw hover:text-fg">
-              Edit
-            </Link>
+            © {new Date().getFullYear()} {content.site.name}
           </p>
         </div>
       </div>

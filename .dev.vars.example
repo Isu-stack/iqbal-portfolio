@@ -1,0 +1,5 @@
+# Local development secrets for `bun run dev`. Copy this file to `.dev.vars`
+# and replace the password. In production, set the same names as Worker secrets
+# in the Cloudflare dashboard instead.
+ADMIN_TOKEN=replace-with-a-long-random-password
+# Optional: RESEND_API_KEY, CONTACT_TO, CONTACT_FROM, ALLOWED_ORIGIN
