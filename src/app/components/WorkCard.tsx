@@ -2,25 +2,26 @@ import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { cx } from '../lib/cx'
-import { projectPhoto } from '../../data/content'
-import type { Project } from '../../data/types'
+import { companyName, projectPhoto } from '../../data/content'
+import type { Company, Project } from '../../data/types'
 import { Parallax } from './motion'
 
 type Layout = 'grid' | 'list' | 'magazine'
 
-export function Work({ projects, layout }: { projects: Project[]; layout: Layout }) {
-  if (layout === 'list') return <WorkList projects={projects} />
+export function Work({ projects, companies, layout }: { projects: Project[]; companies: Company[]; layout: Layout }) {
+  if (layout === 'list') return <WorkList projects={projects} companies={companies} />
   if (layout === 'magazine') return <WorkMagazine projects={projects} />
   return (
     <div className="mt-12 grid gap-x-6 gap-y-14 md:grid-cols-2 lg:gap-x-8 lg:gap-y-20">
       {projects.map((project, index) => (
-        <WorkCard key={project.slug} project={project} index={index} />
+        <WorkCard key={project.slug} project={project} companies={companies} index={index} />
       ))}
     </div>
   )
 }
 
-export function WorkCard({ project, index = 0 }: { project: Project; index?: number }) {
+export function WorkCard({ project, companies, index = 0 }: { project: Project; companies: Company[]; index?: number }) {
+  const company = companyName(project, companies)
   return (
     <Link to={`/work/${project.slug}`} className={cx('group block', project.size === 'large' ? 'md:col-span-2' : 'md:col-span-1')} style={{ animationDelay: `${index * 60}ms` }}>
       <div className={cx('relative overflow-hidden rounded-image', project.size === 'large' ? 'aspect-[16/10]' : 'aspect-[4/5] md:aspect-[4/4.6]')} style={{ background: project.tint }}>
@@ -32,7 +33,10 @@ export function WorkCard({ project, index = 0 }: { project: Project; index?: num
         </span>
       </div>
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="font-display min-w-0 text-[26px] sm:text-[32px]">{project.title}</h3>
+        <div className="min-w-0">
+          <h3 className="font-display text-[26px] sm:text-[32px]">{project.title}</h3>
+          {company && <span className="mt-0.5 block truncate text-[13px] text-muted">{company}</span>}
+        </div>
         <p className="shrink-0 whitespace-nowrap text-[13.5px] text-muted">
           {project.category}
           <span className="ml-3 tabular-nums text-faint">{project.year}</span>
@@ -42,7 +46,7 @@ export function WorkCard({ project, index = 0 }: { project: Project; index?: num
   )
 }
 
-function WorkList({ projects }: { projects: Project[] }) {
+function WorkList({ projects, companies }: { projects: Project[]; companies: Company[] }) {
   return (
     <ul className="mt-10 border-t border-line">
       {projects.map((project, index) => (
@@ -51,7 +55,7 @@ function WorkList({ projects }: { projects: Project[] }) {
             <span className="text-[12px] tabular-nums text-faint">{String(index + 1).padStart(2, '0')}</span>
             <span className="min-w-0">
               <span className="font-display block truncate text-[26px] transition-transform duration-500 group-hover:translate-x-1 sm:text-[34px]">{project.title}</span>
-              <span className="mt-0.5 block truncate text-[13px] text-muted">{project.company}</span>
+              <span className="mt-0.5 block truncate text-[13px] text-muted">{companyName(project, companies)}</span>
             </span>
             <span className="hidden text-[13px] text-muted sm:block">{project.category}</span>
             <span className="flex items-center justify-end gap-3 text-[13px] tabular-nums text-faint">

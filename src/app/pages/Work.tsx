@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
 
 import { useCms } from '../../cms/context'
-import { projectPhoto } from '../../data/content'
+import { companyName, projectCompany, projectPhoto } from '../../data/content'
 import { Lines, Parallax, Reveal } from '../components/motion'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -16,6 +16,7 @@ export function Work() {
   if (!project) return <Navigate to="/" replace />
   const index = projects.findIndex((item) => item.slug === project.slug)
   const next = projects[(index + 1) % projects.length]
+  const company = projectCompany(project, content.companies)
 
   return (
     <article className="mx-auto max-w-[1400px] px-5 pt-28 sm:px-8 sm:pt-36">
@@ -44,17 +45,31 @@ export function Work() {
         <Reveal>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-8 text-[14px] lg:grid-cols-1">
             {[
-              ['Company', project.company],
+              ...(companyName(project, content.companies) ? [['Company', companyName(project, content.companies)]] : []),
+              ['Sector', company?.sector ?? ''],
+              ['Location', company?.location ?? ''],
               ['Year', project.year],
               ['Category', project.category],
               ['Role', project.role.join(', ')],
               ['Delivered', project.deliverables.join(', ')],
-            ].map(([label, value]) => (
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
               <div key={label} className="border-t border-line pt-3">
                 <dt className="text-muted">{label}</dt>
                 <dd className="mt-1 text-fg">{value}</dd>
               </div>
             ))}
+            {company?.website && (
+              <div className="border-t border-line pt-3">
+                <dt className="text-muted">Company site</dt>
+                <dd className="mt-1">
+                  <a href={company.website} target="_blank" rel="noreferrer" className="link-draw inline-flex items-center gap-1 font-medium">
+                    {company.website.replace(/^https?:\/\//, '')} <ArrowUpRight className="size-4" />
+                  </a>
+                </dd>
+              </div>
+            )}
             {project.link && (
               <div className="border-t border-line pt-3">
                 <a href={project.link} className="link-draw inline-flex items-center gap-1 font-medium">

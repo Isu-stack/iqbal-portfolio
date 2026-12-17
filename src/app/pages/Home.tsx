@@ -187,7 +187,7 @@ function WorkSection({ section }: { section: Section }) {
   return (
     <>
       <SectionHead section={section} aside={<Reveal className="hidden text-[14px] text-muted sm:block">{content.projects.length} entries, 2018 to now</Reveal>} />
-      <Work projects={content.projects} layout={theme.work} />
+      <Work projects={content.projects} companies={content.companies} layout={theme.work} />
     </>
   )
 }

@@ -89,11 +89,22 @@ export interface VolunteeringItem {
   points: string[]
 }
 
+export interface Company {
+  id: string
+  name: string
+  /** What the company does, in a few words. */
+  sector: string
+  location: string
+  website?: string
+  /** One or two lines about the company, as on a CV. */
+  summary: string
+}
+
 export interface Project {
   slug: string
   title: string
-  /** The company or organisation the work was for, as on a CV. */
-  company: string
+  /** The company the work was for. Empty for an independent project. */
+  companyId: string
   category: string
   year: string
   cover: string
@@ -135,6 +146,7 @@ export interface Content {
   sections: Section[]
   about: AboutCopy
   services: Service[]
+  companies: Company[]
   projects: Project[]
   experience: ExperienceItem[]
   education: EducationItem[]

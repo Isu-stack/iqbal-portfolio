@@ -13,6 +13,7 @@ const tabs = [
   ['site', 'Site and hero'],
   ['sections', 'Sections'],
   ['projects', 'Work'],
+  ['companies', 'Companies'],
   ['experience', 'Experience'],
   ['about', 'About'],
   ['credentials', 'Education and awards'],
@@ -160,7 +161,7 @@ export function Admin() {
                       void d.projects.push({
                         slug: `entry-${d.projects.length + 1}`,
                         title: 'New entry',
-                        company: 'Company',
+                        companyId: '',
                         category: 'Category',
                         year: '2026',
                         cover: '',
@@ -204,7 +205,21 @@ export function Admin() {
                       <Field label="Year" value={project.year} onChange={(v) => setContent((d) => void (d.projects[index].year = v))} />
                     </Row>
                     <Row>
-                      <Field label="Company" value={project.company} onChange={(v) => setContent((d) => void (d.projects[index].company = v))} />
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] font-medium text-muted">Company</span>
+                        <select
+                          className={inputClass}
+                          value={project.companyId}
+                          onChange={(e) => setContent((d) => void (d.projects[index].companyId = e.target.value))}
+                        >
+                          <option value="">No company</option>
+                          {content.companies.map((company) => (
+                            <option key={company.id} value={company.id}>
+                              {company.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <Field label="Category" value={project.category} onChange={(v) => setContent((d) => void (d.projects[index].category = v))} />
                     </Row>
                     <Field label="Summary" value={project.summary} multiline onChange={(v) => setContent((d) => void (d.projects[index].summary = v))} />
@@ -233,6 +248,84 @@ export function Admin() {
                   </div>
                 </Card>
               ))}
+            </section>
+          )}
+
+          {tab === 'companies' && (
+            <section className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[13px] text-muted">
+                  {content.companies.length} companies. Each work entry picks one of these, so a company is edited once and updates every project under it.
+                </p>
+                <Button
+                  tone="solid"
+                  onClick={() =>
+                    setContent((d) => {
+                      let n = d.companies.length + 1
+                      while (d.companies.some((company) => company.id === `company-${n}`)) n++
+                      d.companies.push({ id: `company-${n}`, name: 'New company', sector: '', location: '', website: '', summary: '' })
+                    })
+                  }
+                >
+                  + Add company
+                </Button>
+              </div>
+              {content.companies.map((company, index) => {
+                const linked = content.projects.filter((project) => project.companyId === company.id).length
+                return (
+                  <Card
+                    key={`${company.id}-${index}`}
+                    title={`${index + 1}. ${company.name}`}
+                    actions={
+                      <button
+                        type="button"
+                        aria-label="Delete company"
+                        className="px-1 text-faint hover:text-accent"
+                        onClick={() =>
+                          setContent((d) => {
+                            d.companies.splice(index, 1)
+                            d.projects.forEach((project) => {
+                              if (project.companyId === company.id) project.companyId = ''
+                            })
+                          })
+                        }
+                      >
+                        ×
+                      </button>
+                    }
+                  >
+                    <div className="grid gap-3">
+                      <Row cols={3}>
+                        <Field label="Name" value={company.name} onChange={(v) => setContent((d) => void (d.companies[index].name = v))} />
+                        <Field
+                          label="ID"
+                          value={company.id}
+                          onChange={(v) =>
+                            setContent((d) => {
+                              const nextId = v.replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+                              const oldId = d.companies[index].id
+                              d.companies[index].id = nextId
+                              d.projects.forEach((project) => {
+                                if (project.companyId === oldId) project.companyId = nextId
+                              })
+                            })
+                          }
+                          hint="Used to link work entries"
+                        />
+                        <Field label="Sector" value={company.sector} onChange={(v) => setContent((d) => void (d.companies[index].sector = v))} />
+                      </Row>
+                      <Row>
+                        <Field label="Location" value={company.location} onChange={(v) => setContent((d) => void (d.companies[index].location = v))} />
+                        <Field label="Website" value={company.website ?? ''} onChange={(v) => setContent((d) => void (d.companies[index].website = v))} hint="Optional" />
+                      </Row>
+                      <Field label="Summary" value={company.summary} multiline onChange={(v) => setContent((d) => void (d.companies[index].summary = v))} />
+                      <p className="text-[12px] text-faint">
+                        {linked} work {linked === 1 ? 'entry' : 'entries'} linked. Deleting this company clears the link on those entries.
+                      </p>
+                    </div>
+                  </Card>
+                )
+              })}
             </section>
           )}
 

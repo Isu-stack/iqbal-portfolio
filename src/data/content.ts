@@ -1,4 +1,4 @@
-import type { Content, Project } from './types'
+import type { Company, Content, Project } from './types'
 
 // Default content: the site's first paint. The CMS stores edits next to this
 // and the worker can serve a published copy, but this object is always the
@@ -116,11 +116,63 @@ export const defaultContent: Content = {
       body: 'ITIL 4 practice for incidents, requests, changes and knowledge. The full asset lifecycle from procurement and vendor coordination to deployment, repair, audit and disposal, with a register that matches the floor.',
     },
   ],
+  companies: [
+    {
+      id: 'esb',
+      name: 'PT Esensi Solusi Buana (ESB)',
+      sector: 'Business services',
+      location: 'Jakarta, Indonesia',
+      summary: 'A growing services company of more than 500 people, with a head office and branches.',
+    },
+    {
+      id: 'ati',
+      name: 'ATI Business Group',
+      sector: 'Business process outsourcing',
+      location: 'Jakarta Raya, Indonesia',
+      summary: 'A business process outsourcing group serving local and international client teams.',
+    },
+    {
+      id: 'prudential',
+      name: 'PT Prudential Life Assurance',
+      sector: 'Insurance',
+      location: 'Jakarta Selatan, Indonesia',
+      website: 'https://www.prudential.co.id',
+      summary: 'A regulated life insurer with strict access control and audit requirements.',
+    },
+    {
+      id: 'ffjb',
+      name: 'Forum Film Jawa Barat (FFJB)',
+      sector: 'Film and culture',
+      location: 'Bandung, West Java',
+      summary: 'An organisation that runs cultural film programmes across West Java.',
+    },
+    {
+      id: 'telkom',
+      name: 'Telkom Indonesia',
+      sector: 'Telecommunications',
+      location: 'Bandung, West Java',
+      summary: 'A state-owned telecom company, on FTTH network operations.',
+    },
+    {
+      id: 'dishub-tasikmalaya',
+      name: 'Dinas Perhubungan Kota Tasikmalaya',
+      sector: 'Government',
+      location: 'Tasikmalaya, West Java',
+      summary: 'The city transport agency, where the traffic control centre runs.',
+    },
+    {
+      id: 'independent',
+      name: 'Independent',
+      sector: 'Self-directed work',
+      location: 'Indonesia',
+      summary: 'Projects built outside a single employer.',
+    },
+  ],
   projects: [
     {
       slug: 'esb',
       title: 'Esensi Solusi Buana',
-      company: 'PT Esensi Solusi Buana (ESB)',
+      companyId: 'esb',
       category: 'IT infrastructure',
       year: '2026 to now',
       cover: '/images/esb.jpg',
@@ -143,7 +195,7 @@ export const defaultContent: Content = {
     {
       slug: 'esbid',
       title: 'ESBID',
-      company: 'PT Esensi Solusi Buana (ESB)',
+      companyId: 'esb',
       category: 'Product build',
       year: '2026 to now',
       cover: '',
@@ -165,7 +217,7 @@ export const defaultContent: Content = {
     {
       slug: 'trackit',
       title: 'TrackIT',
-      company: 'Internal IT platform',
+      companyId: 'esb',
       category: 'ITSM platform',
       year: '2026 to now',
       cover: '',
@@ -187,7 +239,7 @@ export const defaultContent: Content = {
     {
       slug: 'ati',
       title: 'ATI Business Group',
-      company: 'ATI Business Group',
+      companyId: 'ati',
       category: 'IT operations',
       year: '2024 to 2026',
       cover: '/images/ati.jpg',
@@ -210,7 +262,7 @@ export const defaultContent: Content = {
     {
       slug: 'prudential',
       title: 'Prudential Indonesia',
-      company: 'PT Prudential Life Assurance',
+      companyId: 'prudential',
       category: 'Identity and access',
       year: '2023 to 2024',
       cover: '/images/prudential.jpg',
@@ -232,7 +284,7 @@ export const defaultContent: Content = {
     {
       slug: 'forum-film',
       title: 'Forum Film Jawa Barat',
-      company: 'Forum Film Jawa Barat (FFJB)',
+      companyId: 'ffjb',
       category: 'Project management',
       year: '2021 to 2023',
       cover: '/images/forum-film.jpg',
@@ -254,7 +306,7 @@ export const defaultContent: Content = {
     {
       slug: 'telkom',
       title: 'Telkom Indonesia',
-      company: 'Telkom Indonesia',
+      companyId: 'telkom',
       category: 'Data management',
       year: '2022',
       cover: '/images/telkom.jpg',
@@ -276,7 +328,7 @@ export const defaultContent: Content = {
     {
       slug: 'atcs',
       title: 'ATCS Tasikmalaya',
-      company: 'Dinas Perhubungan Kota Tasikmalaya',
+      companyId: 'dishub-tasikmalaya',
       category: 'IT internship',
       year: '2018',
       cover: '/images/atcs.jpg',
@@ -297,7 +349,7 @@ export const defaultContent: Content = {
     {
       slug: 'school-website',
       title: 'School website',
-      company: 'School website development',
+      companyId: 'independent',
       category: 'Web development',
       year: '2023',
       cover: '',
@@ -318,7 +370,7 @@ export const defaultContent: Content = {
     {
       slug: 'dop-film',
       title: 'Short film, DOP and editor',
-      company: 'Independent production',
+      companyId: 'independent',
       category: 'Film production',
       year: '2022 to 2023',
       cover: '',
@@ -707,3 +759,10 @@ export const defaultContent: Content = {
 
 /** Photo for a project: its own cover, else its own subject fallback. */
 export const projectPhoto = (project: Project) => project.cover || project.fallback
+
+/** The company record a project points at, if any. */
+export const projectCompany = (project: Project, companies: Company[]) =>
+  companies.find((company) => company.id === project.companyId)
+
+/** Company name for a project; empty when it has no company. */
+export const companyName = (project: Project, companies: Company[]) => projectCompany(project, companies)?.name ?? ''

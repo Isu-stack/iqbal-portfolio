@@ -6,15 +6,33 @@ import type { Content, SiteState, Theme } from '../data/types'
 
 const LOCAL_KEY = 'iqbal-portfolio-cms-v1'
 
-// Older drafts and exports stored the company under `client`. Read both, so a
-// saved draft keeps working after the rename.
-type LegacyProject = { client?: string }
+// Older drafts and exports stored the company as a text field on each project,
+// first under `client`, then under `company`. Read both and turn each name into
+// a company record, so old drafts open with separate companies.
+type LegacyProject = { client?: string; company?: string; companyId?: string }
+function slugId(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
 function normalizeContent(content: Content): Content {
-  const projects = (content.projects ?? []).map((project) => {
-    if (project.company) return project
-    return { ...project, company: (project as unknown as LegacyProject).client ?? '' }
+  const companies = [...(content.companies ?? [])]
+  const projects = (content.projects ?? []).map((raw) => {
+    const project = raw as typeof raw & LegacyProject
+    if (typeof project.companyId === 'string') return project
+    const legacyName = (project.company ?? project.client ?? '').trim()
+    if (!legacyName) return { ...project, companyId: '' }
+    let company = companies.find((item) => item.name.toLowerCase() === legacyName.toLowerCase())
+    if (!company) {
+      let id = slugId(legacyName) || `company-${companies.length + 1}`
+      while (companies.some((item) => item.id === id)) id = `${id}-${companies.length + 1}`
+      company = { id, name: legacyName, sector: '', location: '', summary: '' }
+      companies.push(company)
+    }
+    const next = { ...project, companyId: company.id } as typeof project
+    delete next.client
+    delete next.company
+    return next
   })
-  return { ...content, projects }
+  return { ...content, companies, projects }
 }
 
 function readLocal(): SiteState | null {
@@ -40,7 +58,7 @@ function writeLocal(state: SiteState) {
 export function isSiteState(value: unknown): value is SiteState {
   if (!value || typeof value !== 'object') return false
   const candidate = value as Partial<SiteState>
-  return Boolean(candidate.content && typeof candidate.content === 'object' && candidate.content.site && candidate.content.projects)
+  return Boolean(candidate.content && typeof candidate.content === 'object' && candidate.content.site && candidate.content.projects && candidate.content.companies)
 }
 
 interface CmsValue {
