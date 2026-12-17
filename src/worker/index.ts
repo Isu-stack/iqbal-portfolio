@@ -11,6 +11,7 @@ import {
   supabaseCreateAdmin,
   supabaseGetAdmin,
   supabaseGetAdminByEmail,
+  supabaseGetContent,
   supabaseSetOtp,
   supabaseUpdateAdmin,
   supabaseClearOtp,
@@ -534,33 +535,47 @@ app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404))
 // the request origin is used (fine for previews and local development).
 const publicOrigin = (c: Ctx) => normalizeOrigin(c.env?.SITE_URL) || new URL(c.req.url).origin
 
+function normalizeContent(saved: unknown): Content {
+  if (!saved || typeof saved !== 'object') return defaultContent
+  const src = saved as Partial<Content>
+  return {
+    ...defaultContent,
+    ...src,
+    site: { ...defaultContent.site, ...src.site },
+    hero: { ...defaultContent.hero, ...src.hero },
+    about: { ...defaultContent.about, ...src.about },
+    contact: { ...defaultContent.contact, ...src.contact },
+    sections: Array.isArray(src.sections) ? src.sections : defaultContent.sections,
+    projects: Array.isArray(src.projects) ? src.projects : defaultContent.projects,
+    companies: Array.isArray(src.companies) ? src.companies : defaultContent.companies,
+    experience: Array.isArray(src.experience) ? src.experience : defaultContent.experience,
+    education: Array.isArray(src.education) ? src.education : defaultContent.education,
+    certifications: Array.isArray(src.certifications) ? src.certifications : defaultContent.certifications,
+    honors: Array.isArray(src.honors) ? src.honors : defaultContent.honors,
+    skills: Array.isArray(src.skills) ? src.skills : defaultContent.skills,
+    languages: Array.isArray(src.languages) ? src.languages : defaultContent.languages,
+    volunteering: Array.isArray(src.volunteering) ? src.volunteering : defaultContent.volunteering,
+    recommendations: Array.isArray(src.recommendations) ? src.recommendations : defaultContent.recommendations,
+  }
+}
+
 async function loadContent(env: Env): Promise<Content> {
+  // Prefer Supabase when it is configured (production CMS). Fall back to the
+  // Durable Object store, which remains the default for local and preview.
+  if (env?.SUPABASE_URL && env?.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const content = await supabaseGetContent(env)
+      if (content && typeof content === 'object') return normalizeContent(content)
+    } catch {
+      // Fall through to the Durable Object store.
+    }
+  }
   if (!env?.CONTENT) return defaultContent
   try {
     const response = await contentStore(env).fetch('https://content/')
     if (!response.ok) return defaultContent
     const data = (await response.json()) as { content?: Partial<Content> }
-    const saved = data?.content
-    if (!saved || typeof saved !== 'object') return defaultContent
-    return {
-      ...defaultContent,
-      ...saved,
-      site: { ...defaultContent.site, ...saved.site },
-      hero: { ...defaultContent.hero, ...saved.hero },
-      about: { ...defaultContent.about, ...saved.about },
-      contact: { ...defaultContent.contact, ...saved.contact },
-      sections: Array.isArray(saved.sections) ? saved.sections : defaultContent.sections,
-      projects: Array.isArray(saved.projects) ? saved.projects : defaultContent.projects,
-      companies: Array.isArray(saved.companies) ? saved.companies : defaultContent.companies,
-      experience: Array.isArray(saved.experience) ? saved.experience : defaultContent.experience,
-      education: Array.isArray(saved.education) ? saved.education : defaultContent.education,
-      certifications: Array.isArray(saved.certifications) ? saved.certifications : defaultContent.certifications,
-      honors: Array.isArray(saved.honors) ? saved.honors : defaultContent.honors,
-      skills: Array.isArray(saved.skills) ? saved.skills : defaultContent.skills,
-      languages: Array.isArray(saved.languages) ? saved.languages : defaultContent.languages,
-      volunteering: Array.isArray(saved.volunteering) ? saved.volunteering : defaultContent.volunteering,
-      recommendations: Array.isArray(saved.recommendations) ? saved.recommendations : defaultContent.recommendations,
-    }
+    return normalizeContent(data?.content)
   } catch {
     return defaultContent
   }
